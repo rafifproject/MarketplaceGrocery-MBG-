@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/penjual_capsule_header.dart';
 import 'penarikan_dana_screen.dart';
@@ -30,6 +31,33 @@ class _DompetSellerScreenState extends State<DompetSellerScreen> {
   static const Color providerCardBg = Color(0xFFF4F1F1);
 
   WithdrawalMethod _selectedMethod = WithdrawalMethod.none;
+  int _balance = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWallet();
+  }
+
+  Future<void> _loadWallet() async {
+    try {
+      final data = await ApiService.getWallet();
+      if (!mounted) return;
+      setState(() {
+        _balance = (data['balance'] as num?)?.toInt() ?? 0;
+      });
+    } catch (_) {}
+  }
+
+  String _formatRupiah(int amount) {
+    final s = amount.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
+      buf.write(s[i]);
+    }
+    return 'Rp$buf';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +258,7 @@ class _DompetSellerScreenState extends State<DompetSellerScreen> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: 'Rp15.000.000',
+                        text: _formatRupiah(_balance),
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 48,
                           fontWeight: FontWeight.w900,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 
 /// Halaman Nilai Pesanan & Penilaian Saya (Aplikasi Pembeli)
@@ -13,7 +14,9 @@ import '../widgets/mbg_background.dart';
 ///   * Saat ditekan, muncul bubble ceklis: "Pesanan anda sudah di unggah"
 ///   * Beralih ke tampilan "Penilaian Saya" dengan profil @ambalohya56 dan bintang penuh
 class NilaiPesananScreen extends StatefulWidget {
-  const NilaiPesananScreen({super.key});
+  final String? productName;
+
+  const NilaiPesananScreen({super.key, this.productName});
 
   @override
   State<NilaiPesananScreen> createState() => _NilaiPesananScreenState();
@@ -58,6 +61,13 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
 
     // Tampilkan bubble ceklis sesuai permintaan: "Pesanan anda sudah di ungguh"
     _showSuccessBubble();
+
+    final finalRating = _selectedRating == 0 ? 5 : _selectedRating;
+    ApiService.submitReview(
+      productName: widget.productName ?? 'Produk',
+      rating: finalRating,
+      comment: _reviewController.text.trim(),
+    ).catchError((_) => <String, dynamic>{});
 
     setState(() {
       _isSubmitted = true;

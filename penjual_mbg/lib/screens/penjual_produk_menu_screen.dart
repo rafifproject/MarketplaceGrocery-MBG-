@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/penjual_capsule_header.dart';
 import 'tambah_produk_screen.dart';
@@ -28,93 +29,52 @@ class _PenjualProdukMenuScreenState extends State<PenjualProdukMenuScreen> {
   // Active subview: null = main menu ("Semua Produk" & "Stok Barang"), 'all' = Semua Produk grid, 'stock' = Stok Barang grid
   String? _activeSubView;
 
-  // Toko Daging Mas Rusdi Products matching Figma 100%
-  final List<Map<String, dynamic>> _allProducts = [
-    {
-      'titleLine1': 'Daging Sapi',
-      'titleLine2': 'Wagyu A5 250gr',
-      'titleLine3': null,
-      'image': 'assets/images/product_angus_ribeye.png',
-      'price': 'Rp289.900',
-      'priceNumber': 289900,
-      'sold': '10 Terjual',
-      'stockPcs': 11,
-      'rating': '5.0',
-      'location': 'Blang Pulo',
-      'hasGratisOngkir': true,
-      'stock': 11,
-    },
-    {
-      'titleLine1': 'Fresh Beef Ribeye',
-      'titleLine2': 'Steak 500gr',
-      'titleLine3': null,
-      'image': 'assets/images/product_beef_ribeye.png',
-      'price': 'Rp536.000',
-      'priceNumber': 536000,
-      'sold': '25 Terjual',
-      'stockPcs': 30,
-      'rating': '4.7',
-      'location': 'Blang Pulo',
-      'hasGratisOngkir': true,
-      'stock': 30,
-    },
-    {
-      'titleLine1': 'Beef Sirloin Steak',
-      'titleLine2': '1953',
-      'titleLine3': null,
-      'image': 'assets/images/product_sirloin_steak.png',
-      'price': 'Rp109.000',
-      'priceNumber': 109000,
-      'sold': '16 Terjual',
-      'stockPcs': 12,
-      'rating': '4.7',
-      'location': 'Blang Pulo',
-      'hasGratisOngkir': false,
-      'stock': 12,
-    },
-    {
-      'titleLine1': 'Daging Sapi',
-      'titleLine2': 'Yoshinoya Beef Slice',
-      'titleLine3': '500gr',
-      'image': 'assets/images/product_beef_slice.png',
-      'price': 'Rp74.000',
-      'priceNumber': 74000,
-      'sold': '9 Terjual',
-      'stockPcs': 12,
-      'rating': '4.7',
-      'location': 'Blang Pulo',
-      'hasGratisOngkir': false,
-      'stock': 12,
-    },
-    {
-      'titleLine1': 'Iga Sapi Backribs',
-      'titleLine2': '500 gram',
-      'titleLine3': null,
-      'image': 'assets/images/product_iga_sapi_potong.png',
-      'price': 'Rp75.000',
-      'priceNumber': 75000,
-      'sold': '34 Terjual',
-      'stockPcs': 12,
-      'rating': '5.0',
-      'location': 'Blang Pulo',
-      'hasGratisOngkir': true,
-      'stock': 12,
-    },
-    {
-      'titleLine1': 'Daging Giling Sapi',
-      'titleLine2': 'Minced Beef',
-      'titleLine3': null,
-      'image': 'assets/images/product_daging_giling.png',
-      'price': 'Rp55.000',
-      'priceNumber': 55000,
-      'sold': '25 Terjual',
-      'stockPcs': 12,
-      'rating': '5.0',
-      'location': 'Blang Pulo',
-      'hasGratisOngkir': true,
-      'stock': 12,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadProductsFromApi();
+  }
+
+  Future<void> _loadProductsFromApi() async {
+    try {
+      final raw = await ApiService.getProducts();
+      if (!mounted) return;
+      final mapped = raw.map<Map<String, dynamic>>((p) {
+        final fullName = (p['name'] ?? 'Produk').toString();
+        final words = fullName.split(' ');
+        final mid = (words.length / 2).ceil();
+        final priceNum = (p['price'] as num?)?.toInt() ?? 0;
+        final stockNum = (p['stock'] as num?)?.toInt() ?? 0;
+        final soldNum = (p['sold_count'] as num?)?.toInt() ?? 0;
+
+        return {
+          'id': p['id'],
+          'titleLine1': words.take(mid).join(' '),
+          'titleLine2': words.skip(mid).join(' '),
+          'titleLine3': null,
+          'image': (p['image'] ?? 'assets/images/product_angus_ribeye.png').toString(),
+          'price': 'Rp$priceNum',
+          'priceNumber': priceNum,
+          'sold': '$soldNum Terjual',
+          'stockPcs': stockNum,
+          'rating': (p['rating'] ?? '5.0').toString(),
+          'location': (p['location'] ?? 'Blang Pulo').toString(),
+          'hasGratisOngkir': p['has_gratis_ongkir'] == true,
+          'stock': stockNum,
+        };
+      }).toList();
+
+      setState(() {
+        _allProducts
+          ..clear()
+          ..addAll(mapped);
+      });
+    } catch (_) {
+      // Tetap gunakan fallback jika offline
+    }
+  }
+
+  final List<Map<String, dynamic>> _allProducts = [];
 
   @override
   void dispose() {
@@ -546,6 +506,18 @@ class _PenjualProdukMenuScreenState extends State<PenjualProdukMenuScreen> {
       setState(() {
         _allProducts.add(result);
       });
+      final fullName = [
+        result['titleLine1'],
+        result['titleLine2'],
+        result['titleLine3'],
+      ].where((e) => e != null && e.toString().trim().isNotEmpty).join(' ');
+      ApiService.createProduct(
+        categoryId: (result['categoryId'] as num?)?.toInt() ?? 1,
+        name: fullName.isNotEmpty ? fullName : 'Produk Baru',
+        price: (result['priceNumber'] as num?)?.toInt() ?? 0,
+        stock: (result['stock'] as num?)?.toInt() ?? 10,
+        image: result['image']?.toString(),
+      ).catchError((_) => <String, dynamic>{});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/penjual_capsule_header.dart';
 
-class PenjualNotificationScreen extends StatelessWidget {
+class PenjualNotificationScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
   const PenjualNotificationScreen({super.key, this.onBack});
@@ -10,36 +11,37 @@ class PenjualNotificationScreen extends StatelessWidget {
   static const Color brandGreen = Color(0xFF01A852);
   static const Color brandDark = Color(0xFF222222);
 
-  static final List<Map<String, dynamic>> notifications = [
-    {
-      'id': 'notif_1',
-      'type': 'order',
-      'message':
-          'Pembeli (@ambalohya56) membuat pesanan baru untuk Daging Sapi Wagyu A5 (1 Pcs). Segera proses pesanan sebelum batas waktu!',
-      'time': '10 menit yang lalu',
-    },
-    {
-      'id': 'notif_2',
-      'type': 'completed',
-      'message':
-          'Pesanan #GBXTD28097UXXX telah diterima oleh pembeli. Dana sebesar Rp294.900 telah ditambahkan ke saldo toko.',
-      'time': '1 jam yang lalu',
-    },
-    {
-      'id': 'notif_3',
-      'type': 'finance',
-      'message':
-          'Penarikan saldo sebesar Rp500.000 ke rekening Bank Syariah Indonesia (BSI) telah berhasil diproses. Cek mutasi rekeningmu.',
-      'time': '2 jam yang lalu',
-    },
-    {
-      'id': 'notif_4',
-      'type': 'security',
-      'message':
-          'Keamanan akunmu diperbarui. PIN transaksi 6-digit berhasil diubah pada 13 Oktober 2026.',
-      'time': '13 Okt 2026',
-    },
-  ];
+  @override
+  State<PenjualNotificationScreen> createState() => _PenjualNotificationScreenState();
+}
+
+class _PenjualNotificationScreenState extends State<PenjualNotificationScreen> {
+  List<Map<String, dynamic>> notifications = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    try {
+      final raw = await ApiService.getNotifications();
+      if (!mounted) return;
+      setState(() {
+        notifications = raw
+            .map<Map<String, dynamic>>((n) => {
+                  'id': (n['id'] ?? '').toString(),
+                  'type': (n['type'] ?? 'order').toString(),
+                  'message': (n['message'] ?? n['title'] ?? '').toString(),
+                  'time': (n['created_at'] ?? '').toString(),
+                })
+            .toList();
+      });
+    } catch (_) {
+      // Tetap kosong jika belum ada notifikasi
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +75,7 @@ class PenjualNotificationScreen extends StatelessWidget {
   Widget _buildNotificationHeader(BuildContext context) {
     return PenjualCapsuleHeader(
       title: 'Notifikasi',
-      onBack: onBack ?? () => Navigator.maybePop(context),
+      onBack: widget.onBack ?? () => Navigator.maybePop(context),
     );
   }
 

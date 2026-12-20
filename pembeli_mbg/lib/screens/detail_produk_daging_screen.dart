@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/mbg_background.dart';
 import '../services/cart_service.dart';
+import 'chat_detail_screen.dart';
 import 'keranjang_screen.dart';
 import 'konfirmasi_pesanan_screen.dart';
 import 'toko_mas_rusdi_screen.dart';
@@ -47,6 +48,26 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
   late bool _isFollowed;
 
   static const brandThemeGreen = DetailProdukDagingScreen.brandThemeGreen;
+
+  String get _resolvedStoreName {
+    if (widget.storeName != null && widget.storeName!.trim().isNotEmpty) {
+      return widget.storeName!;
+    }
+    final name = (widget.productName ?? '').toLowerCase();
+    if (name.contains('bakso') || name.contains('kanzler') || name.contains('dumpling') || name.contains('dimsum') || name.contains('baso') || name.contains('frozen')) {
+      return 'Saji Cepat Frozen';
+    }
+    if (name.contains('apel') || name.contains('pak choi') || name.contains('jeruk') || name.contains('kangkung') || name.contains('wortel') || name.contains('salak')) {
+      return 'FreshOasis Market';
+    }
+    if (name.contains('kerang') || name.contains('cumi') || name.contains('octopus') || name.contains('udang') || name.contains('kepiting') || name.contains('salmon')) {
+      return 'Dapur Sejahtera Store';
+    }
+    if (name.contains('tepung') || name.contains('teh') || name.contains('minyak') || name.contains('kecap') || name.contains('gulaku') || name.contains('beras')) {
+      return 'Warung Sembako Lestari';
+    }
+    return 'Toko Mas Rusdi';
+  }
 
   int get _numericPrice {
     if (widget.productPriceNumber != null && widget.productPriceNumber! > 0) {
@@ -479,17 +500,17 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: (widget.hasStore && (widget.storeName?.isNotEmpty ?? true))
+                                      color: _resolvedStoreName.isNotEmpty
                                           ? const Color(0xFF12B76A)
                                           : const Color(0xFFD1D5DB),
                                       width: 1.8,
                                     ),
                                     color: const Color(0xFFF8FAFC),
                                   ),
-                                  child: (widget.hasStore && (widget.storeImage != null || widget.storeName != null || widget.productName == null || (widget.productName?.contains('Wagyu') ?? false)))
+                                  child: _resolvedStoreName.isNotEmpty
                                       ? ClipOval(
                                           child: Image.asset(
-                                            widget.storeImage ?? StoreData.getStoreByName(widget.storeName).avatar,
+                                            widget.storeImage ?? StoreData.getStoreByName(_resolvedStoreName).avatar,
                                             fit: BoxFit.cover,
                                             errorBuilder: (context, error, stackTrace) => const Icon(
                                               Icons.storefront_rounded,
@@ -511,9 +532,9 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      if (widget.hasStore && (widget.storeName?.isNotEmpty ?? true))
+                                      if (_resolvedStoreName.isNotEmpty)
                                         Text(
-                                          widget.storeName ?? 'Toko Daging Mas Rusdi',
+                                          _resolvedStoreName,
                                           style: const TextStyle(
                                             fontSize: 16.0,
                                             fontWeight: FontWeight.w800,
@@ -537,7 +558,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                           // Tombol Ikuti / Diikuti (Toggle atau Placeholder)
                                           GestureDetector(
                                             onTap: () {
-                                              if (widget.hasStore && (widget.storeName?.isNotEmpty ?? true)) {
+                                              if (_resolvedStoreName.isNotEmpty) {
                                                 setState(() {
                                                   _isFollowed = !_isFollowed;
                                                 });
@@ -554,17 +575,17 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                                               decoration: BoxDecoration(
-                                                color: (widget.hasStore && (widget.storeName?.isNotEmpty ?? true))
+                                                color: _resolvedStoreName.isNotEmpty
                                                     ? (_isFollowed ? const Color(0xFF8192A6) : const Color(0xFFD8A854))
                                                     : const Color(0xFFE2E8F0),
                                                 borderRadius: BorderRadius.circular(6),
                                               ),
                                               child: Text(
-                                                (widget.hasStore && (widget.storeName?.isNotEmpty ?? true))
+                                                _resolvedStoreName.isNotEmpty
                                                     ? (_isFollowed ? 'Diikuti' : 'Ikuti')
                                                     : 'Ikuti',
                                                 style: TextStyle(
-                                                  color: (widget.hasStore && (widget.storeName?.isNotEmpty ?? true))
+                                                  color: _resolvedStoreName.isNotEmpty
                                                       ? Colors.white
                                                       : const Color(0xFF94A3B8),
                                                   fontSize: 13.0,
@@ -577,7 +598,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                           // Tombol Lihat Toko (Aktif atau Placeholder)
                                           GestureDetector(
                                             onTap: () {
-                                              if (widget.hasStore && (widget.storeName?.isNotEmpty ?? true)) {
+                                              if (_resolvedStoreName.isNotEmpty) {
                                                 if (widget.fromStore) {
                                                   Navigator.pop(context, _isFollowed);
                                                 } else {
@@ -585,7 +606,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                                     context,
                                                     MaterialPageRoute(
                                                       builder: (context) => TokoMasRusdiScreen(
-                                                        storeName: widget.storeName,
+                                                        storeName: _resolvedStoreName,
                                                         storeAvatar: widget.storeImage,
                                                         initialFollowed: _isFollowed,
                                                       ),
@@ -611,7 +632,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                                               decoration: BoxDecoration(
-                                                color: (widget.hasStore && (widget.storeName?.isNotEmpty ?? true))
+                                                color: _resolvedStoreName.isNotEmpty
                                                     ? const Color(0xFFD8A854)
                                                     : const Color(0xFFE2E8F0),
                                                 borderRadius: BorderRadius.circular(6),
@@ -622,7 +643,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                                   Text(
                                                     'Lihat Toko',
                                                     style: TextStyle(
-                                                      color: (widget.hasStore && (widget.storeName?.isNotEmpty ?? true))
+                                                      color: _resolvedStoreName.isNotEmpty
                                                           ? Colors.white
                                                           : const Color(0xFF94A3B8),
                                                       fontSize: 13.0,
@@ -634,13 +655,13 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                                     'assets/images/icon_store.png',
                                                     width: 14,
                                                     height: 14,
-                                                    color: (widget.hasStore && (widget.storeName?.isNotEmpty ?? true))
+                                                    color: _resolvedStoreName.isNotEmpty
                                                         ? Colors.white
                                                         : const Color(0xFF94A3B8),
                                                     fit: BoxFit.contain,
                                                     errorBuilder: (context, error, stackTrace) => Icon(
                                                       Icons.store_rounded,
-                                                      color: (widget.hasStore && (widget.storeName?.isNotEmpty ?? true))
+                                                      color: _resolvedStoreName.isNotEmpty
                                                           ? Colors.white
                                                           : const Color(0xFF94A3B8),
                                                       size: 14,
@@ -813,7 +834,10 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const KeranjangScreen(initialNavIndex: 4),
+                    builder: (context) => ChatDetailScreen(
+                      storeName: _resolvedStoreName,
+                      avatar: widget.storeImage ?? StoreData.getStoreByName(_resolvedStoreName).avatar,
+                    ),
                   ),
                 );
               },
@@ -1006,7 +1030,13 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                       GestureDetector(
                         onTap: quantity > 0
                             ? () {
-                                CartService.instance.addItem(quantity: quantity);
+                                CartService.instance.addItem(
+                                  storeName: _resolvedStoreName,
+                                  productTitle: widget.productName ?? 'Produk',
+                                  productImage: widget.productImage ?? 'assets/images/daging_wagyu.png',
+                                  unitPrice: _numericPrice,
+                                  quantity: quantity,
+                                );
                                 Navigator.pop(sheetCtx);
                                 _showTopNotification(context);
                               }
@@ -1049,9 +1079,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                       builder: (context) => KonfirmasiPesananScreen(
                                         items: [
                                           CheckoutProductItem(
-                                            storeName: (widget.hasStore && (widget.storeName?.isNotEmpty ?? false))
-                                                ? widget.storeName!
-                                                : (widget.storeName ?? 'Toko MBG'),
+                                            storeName: _resolvedStoreName,
                                             productTitle: (widget.productName ?? 'Daging Sapi Wagyu A5 250gr').replaceAll('\n', ' '),
                                             productImage: widget.productImage ?? 'assets/images/detail_wagyu.png',
                                             unitPrice: _numericPrice,
@@ -1291,9 +1319,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                       builder: (context) => KonfirmasiPesananScreen(
                                         items: [
                                           CheckoutProductItem(
-                                            storeName: (widget.hasStore && (widget.storeName?.isNotEmpty ?? false))
-                                                ? widget.storeName!
-                                                : (widget.storeName ?? 'Toko MBG'),
+                                            storeName: _resolvedStoreName,
                                             productTitle: (widget.productName ?? 'Daging Sapi Wagyu A5 250gr').replaceAll('\n', ' '),
                                             productImage: widget.productImage ?? 'assets/images/detail_wagyu.png',
                                             unitPrice: _numericPrice,

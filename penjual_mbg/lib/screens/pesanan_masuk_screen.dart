@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import 'pembatalan_pesanan_screen.dart';
 import 'ulasan_pembeli_screen.dart';
@@ -46,208 +47,70 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
   @override
   void initState() {
     super.initState();
-    _orders = [
-      // ==========================================
-      // KELOMPOK: Belum diproses
-      // ==========================================
-      {
-        'id': 'GBXTD23468UXXX',
-        'date': '30 Sept 2026-13:40',
-        'title': 'Iga Sapi Backribs 500 gram',
-        'image': 'assets/images/product_iga_sapi_potong.png',
-        'price': 'Rp75.000',
-        'qty': 'x1',
-        'totalPrice': 'Rp79.000',
-        'statusCategory': 'Belum diproses',
-        'inSemuaTab': true,
-        'statusLeft': 'Belum diproses',
-        'deliveryEstimate': null,
-        'deliveryIcon': null,
-        'inlineAction': null,
-        'actionRightType': 'button_kemas',
-        'actionRightText': 'Kemas Sekarang',
-        'buyerName': 'Budi Santoso',
-        'buyerAddress': 'Jl. Merdeka No. 12, Lhokseumawe',
-      },
-      {
-        'id': 'GBXTD200034UXXX',
-        'date': '30 Sept 2026-12:39',
-        'title': 'Daging Giling Sapi Minced Beef',
-        'image': 'assets/images/product_daging_giling.png',
-        'price': 'Rp55.000',
-        'qty': 'x1',
-        'totalPrice': 'Rp59.000',
-        'statusCategory': 'Belum diproses',
-        'inSemuaTab': true,
-        'statusLeft': 'Belum diproses',
-        'deliveryEstimate': null,
-        'deliveryIcon': null,
-        'inlineAction': null,
-        'actionRightType': 'button_kemas',
-        'actionRightText': 'Kemas Sekarang',
-        'buyerName': 'Siti Nurhaliza',
-        'buyerAddress': 'Komp. Bukit Indah Blok C3, Blang Pulo',
-      },
-      {
-        'id': 'GBXTD21789UXXX',
-        'date': '30 Sept 2026-10:40',
-        'title': 'Beef Sirloin Steak 1953',
-        'image': 'assets/images/product_sirloin_steak.png',
-        'price': 'Rp109.000',
-        'qty': 'x1',
-        'totalPrice': 'Rp117.000',
-        'statusCategory': 'Belum diproses',
-        'inSemuaTab': true,
-        'statusLeft': 'Belum diproses',
-        'deliveryEstimate': null,
-        'deliveryIcon': null,
-        'inlineAction': null,
-        'actionRightType': 'button_kemas',
-        'actionRightText': 'Kemas Sekarang',
-        'buyerName': 'Ahmad Fauzi',
-        'buyerAddress': 'Jl. Samudera Pasai No. 44, Muara Satu',
-      },
+    _orders = [];
+    _loadOrdersFromApi();
+  }
 
-      // ==========================================
-      // KELOMPOK: Dikemas
-      // ==========================================
-      {
-        'id': 'GBXTD28097UXXX',
-        'date': '30 Sept 2026-13:40',
-        'title': 'Daging Sapi Wagyu A5 250gr',
-        'image': 'assets/images/product_wagyu_pack.png',
-        'price': 'Rp289.900',
-        'qty': 'x1',
-        'totalPrice': 'Rp294.900',
-        'statusCategory': 'Dikemas',
-        'inSemuaTab': true,
-        'statusLeft': 'Sedang dikemas',
-        'deliveryEstimate': '5–10 min',
-        'deliveryIcon': 'box',
-        'inlineAction': 'Serahkan',
-        'actionRightType': 'text_green',
-        'actionRightText': 'Dikemas',
-        'buyerName': 'Rian Pratama',
-        'buyerAddress': 'Perumahan Asri Indah No. 8, Batuphat Timur',
-      },
-      {
-        'id': 'GBXTD23468UXXX',
-        'date': '30 Sept 2026-13:40',
-        'title': 'Iga Sapi Backribs 500 gram',
-        'image': 'assets/images/product_iga_sapi_potong.png',
-        'price': 'Rp75.000',
-        'qty': 'x1',
-        'totalPrice': 'Rp79.000',
-        'statusCategory': 'Dikemas',
-        'inSemuaTab': false,
-        'statusLeft': 'Sedang dikemas',
-        'deliveryEstimate': '5–10 min',
-        'deliveryIcon': 'box',
-        'inlineAction': 'Serahkan',
-        'actionRightType': 'text_green',
-        'actionRightText': 'Dikemas',
-        'buyerName': 'Budi Santoso',
-        'buyerAddress': 'Jl. Merdeka No. 12, Lhokseumawe',
-      },
+  Future<void> _loadOrdersFromApi() async {
+    try {
+      final rawOrders = await ApiService.getOrders();
+      if (!mounted) return;
+      final mapped = rawOrders.map<Map<String, dynamic>>((o) {
+        final items = (o['items'] as List<dynamic>?) ?? [];
+        final firstItem = items.isNotEmpty ? items.first as Map<String, dynamic> : <String, dynamic>{};
+        final buyer = (o['buyer'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+        final status = (o['status'] ?? 'belum_diproses').toString();
+        final statusCategory = switch (status) {
+          'belum_bayar' || 'belum_diproses' => 'Belum diproses',
+          'dikemas' => 'Dikemas',
+          'dikirim' => 'Dikirim',
+          'selesai' => 'Selesai',
+          'dibatalkan' => 'Dibatalkan',
+          _ => 'Belum diproses',
+        };
+        final priceNum = (firstItem['price'] as num?)?.toInt() ?? 0;
+        final totalNum = (o['total_price'] as num?)?.toInt() ?? 0;
+        final qty = (firstItem['quantity'] as num?)?.toInt() ?? 1;
 
-      // ==========================================
-      // KELOMPOK: Dikirim
-      // ==========================================
-      {
-        'id': 'GBXTD21790UXXX',
-        'date': '30 Sept 2026-07:45',
-        'title': 'Daging Sapi Yoshinoya Beef Slice 500gr',
-        'image': 'assets/images/product_beef_slice.png',
-        'price': 'Rp74.000',
-        'qty': 'x1',
-        'totalPrice': 'Rp80.000',
-        'statusCategory': 'Dikirim',
-        'inSemuaTab': true,
-        'statusLeft': 'Diserahkan ke kurir',
-        'deliveryEstimate': '20–35 min',
-        'deliveryIcon': 'motor',
-        'inlineAction': null,
-        'actionRightType': 'text_green',
-        'actionRightText': 'Dikirim',
-        'buyerName': 'Dewi Sartika',
-        'buyerAddress': 'Jl. Malikussaleh No. 18, Reuleut',
-      },
-      {
-        'id': 'GBXTD28097UXXX',
-        'date': '30 Sept 2026-13:40',
-        'title': 'Daging Sapi Wagyu A5 250gr',
-        'image': 'assets/images/product_wagyu_pack.png',
-        'price': 'Rp289.900',
-        'qty': 'x1',
-        'totalPrice': 'Rp294.900',
-        'statusCategory': 'Dikirim',
-        'inSemuaTab': false,
-        'statusLeft': 'Diserahkan ke kurir',
-        'deliveryEstimate': '20–35 min',
-        'deliveryIcon': 'motor',
-        'inlineAction': null,
-        'actionRightType': 'text_green',
-        'actionRightText': 'Dikirim',
-        'buyerName': 'Rian Pratama',
-        'buyerAddress': 'Perumahan Asri Indah No. 8, Batuphat Timur',
-      },
+        final statusLeft = switch (statusCategory) {
+          'Belum diproses' => 'Menunggu konfirmasi penjual',
+          'Dikemas' => 'Sedang dikemas',
+          'Dikirim' => 'Diserahkan ke kurir',
+          'Selesai' => 'Pesanan selesai',
+          'Dibatalkan' => 'Pesanan dibatalkan',
+          _ => 'Menunggu konfirmasi',
+        };
+        final actionRightType = statusCategory == 'Belum diproses' ? 'button_green' : 'text_green';
+        final actionRightText = statusCategory == 'Belum diproses' ? 'Proses' : statusCategory;
+        final deliveryIcon = (statusCategory == 'Dikirim' || statusCategory == 'Selesai') ? 'motor' : 'box';
+        final inlineAction = statusCategory == 'Dikemas' ? 'Serahkan' : null;
 
-      // ==========================================
-      // KELOMPOK: Selesai
-      // ==========================================
-      {
-        'id': 'GBXTD6794097UXXX',
-        'date': '28 Sept 2026-11:56',
-        'title': 'Daging Sapi Wagyu A5 250gr',
-        'image': 'assets/images/product_wagyu_pack.png',
-        'price': 'Rp289.900',
-        'qty': 'x1',
-        'totalPrice': 'Rp294.900',
-        'statusCategory': 'Selesai',
-        'inSemuaTab': true,
-        'statusLeft': 'Tiba ditujuan',
-        'deliveryEstimate': null,
-        'deliveryIcon': null,
-        'inlineAction': 'Lihat Ulasan',
-        'actionRightType': 'text_green',
-        'actionRightText': 'Selesai',
-        'buyerName': 'Panggil Aja Rahul',
-        'buyerUsername': '@rahuluhuy19',
-        'buyerAddress': 'Gedung Rektorat Unimal Lt. 2, Reuleut',
-        'reviewText':
-            'Oh iya bang, makasih bang dagingnya fresh, kakek buyut saya sampai ingin pesan lagi, sukses selalu bang.',
-        'reviewRating': 5.0,
-      },
+        return {
+          'id': (o['order_code'] ?? o['id']).toString(),
+          'orderId': o['id'],
+          'date': (o['created_at'] ?? '').toString(),
+          'title': (firstItem['product_name'] ?? 'Produk').toString(),
+          'image': (firstItem['product_image'] ?? 'assets/images/product_iga_sapi_potong.png').toString(),
+          'price': 'Rp$priceNum',
+          'qty': 'x$qty',
+          'totalPrice': 'Rp$totalNum',
+          'statusCategory': statusCategory,
+          'statusLeft': statusLeft,
+          'actionRightType': actionRightType,
+          'actionRightText': actionRightText,
+          'deliveryIcon': deliveryIcon,
+          'inlineAction': inlineAction,
+          'deliveryEstimate': (o['delivery_estimate'] ?? '15-30 min').toString(),
+          'buyerName': (buyer['name'] ?? 'Pembeli').toString(),
+        };
+      }).toList();
 
-      // ==========================================
-      // KELOMPOK: Dibatalkan
-      // ==========================================
-      {
-        'id': 'GBXTD28097UXXX',
-        'date': '27 Sept 2026-11:40',
-        'title': 'Daging Sapi Wagyu A5 250gr',
-        'image': 'assets/images/product_wagyu_pack.png',
-        'price': 'Rp289.900',
-        'qty': 'x1',
-        'totalPrice': 'Rp294.900',
-        'statusCategory': 'Dibatalkan',
-        'inSemuaTab': true,
-        'statusLeft': null,
-        'deliveryEstimate': null,
-        'deliveryIcon': null,
-        'inlineAction': 'Lihat Ulasan',
-        'actionRightType': 'text_red',
-        'actionRightText': 'Dibatalkan',
-        'buyerName': 'Amba Rita',
-        'buyerAddress': 'Jl. Cot Tengku Nie, Reuleut Timur, Kab Aceh Utara, Aceh',
-        'categoryReason': 'Waktu Pengiriman Terlalu Lama / Perubahan Rencana',
-        'cancelReason':
-            'Maaf terpaksa saya batalkan karena butuh daging segera untuk masak siang ini, namun estimasi persiapan toko memakan waktu lebih dari 45 menit dan kurir belum terkonfirmasi.',
-        'reviewText':
-            'Maaf terpaksa saya batalkan karena butuh daging segera untuk masak siang ini, namun estimasi persiapan toko memakan waktu lebih dari 45 menit dan kurir belum terkonfirmasi.',
-        'refundMethod': 'Selesai via QRIS',
-      },
-    ];
+      setState(() {
+        _orders = mapped;
+      });
+    } catch (_) {
+      // Tetap kosong jika belum ada pesanan atau offline
+    }
   }
 
   @override
@@ -259,7 +122,7 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
   /// Filter pesanan sesuai fitur menu aktif
   List<Map<String, dynamic>> get _filteredOrders {
     if (_selectedCategory == 'Semua') {
-      return _orders.where((order) => order['inSemuaTab'] == true).toList();
+      return _orders;
     }
     return _orders
         .where((order) => order['statusCategory'] == _selectedCategory)
@@ -389,6 +252,10 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
                         order['deliveryIcon'] = 'box';
                         order['inlineAction'] = 'Serahkan';
                       });
+                      final oid = (order['orderId'] as num?)?.toInt();
+                      if (oid != null) {
+                        ApiService.updateOrderStatus(orderId: oid, status: 'dikemas').catchError((_) {});
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           backgroundColor: const Color(0xFF00A852),
@@ -534,6 +401,10 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
                         order['actionRightText'] = 'Dikirim';
                         order['inlineAction'] = null;
                       });
+                      final oid = (order['orderId'] as num?)?.toInt();
+                      if (oid != null) {
+                        ApiService.updateOrderStatus(orderId: oid, status: 'dikirim').catchError((_) {});
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           backgroundColor: const Color(0xFF00A852),
@@ -661,7 +532,7 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${order['price']} • ${order['qty']}',
+                        '${order['price']} â€¢ ${order['qty']}',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF666666),
@@ -984,7 +855,7 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
   /// - Garis pemisah atas batas foto (abu-abu lebih tebal & tegas)
   /// - Baris 2: Foto produk (78x78), Nama, Harga (C47D2B), Badge Qty (x1), Tombol Serahkan / Lihat Ulasan fit
   /// - Garis pemisah bawah batas foto (abu-abu lebih tebal & tegas)
-  /// - Baris 3: Estimasi kurir (📦 / 🛵) di kiri, Total harga (00A852) di kanan
+  /// - Baris 3: Estimasi kurir (ðŸ“¦ / ðŸ›µ) di kiri, Total harga (00A852) di kanan
   /// - Baris 4: Status di kiri (abu-abu lebih gelap, space sedikit di bawah), Tombol 'Kemas Sekarang' stroke fit rapi
   Widget _buildOrderCard(Map<String, dynamic> order) {
     final hasInlineAction = order['inlineAction'] != null;

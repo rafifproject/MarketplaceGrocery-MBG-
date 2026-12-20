@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 
 /// Model Pesan Chat
@@ -17,6 +18,7 @@ class ChatMessageModel {
 
 /// Model Item Chat untuk Daftar Percakapan
 class ChatItemData {
+  final int? chatId;
   final String name;
   final String username;
   String lastMessage;
@@ -27,6 +29,7 @@ class ChatItemData {
   final List<ChatMessageModel> messages;
 
   ChatItemData({
+    this.chatId,
     required this.name,
     required this.username,
     required this.lastMessage,
@@ -130,34 +133,46 @@ class _PenjualChatScreenState extends State<PenjualChatScreen> {
   String _chatSearchQuery = '';
 
   // Data Chat Penjual dengan Pembeli Amba (Sesuai Mockup & Asset)
-  final List<ChatItemData> _chatItems = [
-    ChatItemData(
-      name: 'Amba',
-      username: '@ambalohya56',
-      lastMessage: 'Mas, Iga Sapi Backripsnya bisa kirim ke daerah Reuleut',
-      time: '11.16',
-      avatar: 'assets/images/avatar_amba.png',
-      isOnline: true,
-      isUnread: true,
-      messages: [
-        ChatMessageModel(
-          text: 'Mas, Iga Sapi Backripsnya bisa kirim ke daerah Reuleut?',
-          time: '11.14',
-          isFromSeller: false,
-        ),
-        ChatMessageModel(
-          text: 'Bisa banget kak! mau dipotong sekalian?',
-          time: '11.15',
-          isFromSeller: true,
-        ),
-        ChatMessageModel(
-          text: 'Boleh, Mas',
-          time: '11.16',
-          isFromSeller: false,
-        ),
-      ],
-    ),
-  ];
+  final List<ChatItemData> _chatItems = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadChatsFromApi();
+  }
+
+  Future<void> _loadChatsFromApi() async {
+    try {
+      final raw = await ApiService.getChats();
+      if (!mounted) return;
+      setState(() {
+        _chatItems
+          ..clear()
+          ..addAll(raw.map<ChatItemData>((c) {
+            final buyer = (c['buyer'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+            final msgs = (c['messages'] as List<dynamic>?) ?? [];
+            final lastMsg = msgs.isNotEmpty ? msgs.first as Map<String, dynamic> : <String, dynamic>{};
+            final timeRaw = (lastMsg['created_at'] ?? '').toString();
+            final dt = DateTime.tryParse(timeRaw)?.toLocal();
+            final timeStr = dt != null
+                ? '${dt.hour.toString().padLeft(2, '0')}.${dt.minute.toString().padLeft(2, '0')}'
+                : '';
+
+            return ChatItemData(
+              chatId: (c['id'] as num?)?.toInt(),
+              name: (buyer['name'] ?? 'Pembeli').toString(),
+              username: '@${(buyer['username'] ?? buyer['name'] ?? 'pembeli').toString().toLowerCase().replaceAll(' ', '')}',
+              lastMessage: (lastMsg['message'] ?? '').toString(),
+              time: timeStr,
+              avatar: '',
+              isOnline: true,
+              isUnread: false,
+              messages: [],
+            );
+          }));
+      });
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -502,11 +517,17 @@ class _PenjualChatScreenState extends State<PenjualChatScreen> {
                   height: 46,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    image: DecorationImage(
-                      image: AssetImage(item.avatar),
-                      fit: BoxFit.cover,
-                    ),
+                    color: const Color(0xFFE5E7EB),
+                    image: item.avatar.isNotEmpty
+                        ? DecorationImage(
+                            image: AssetImage(item.avatar),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
                   ),
+                  child: item.avatar.isEmpty
+                      ? const Icon(Icons.person, color: Color(0xFF9CA3AF), size: 24)
+                      : null,
                 ),
                 if (item.isOnline)
                   Positioned(
@@ -619,6 +640,7 @@ class _PenjualChatDetailScreenState extends State<PenjualChatDetailScreen>
     super.initState();
     _showUnreadBadge = widget.chatItem.isUnread;
     _messages = List<ChatMessageModel>.from(widget.chatItem.messages);
+    _loadChatMessagesFromApi();
 
     _animController = AnimationController(
       vsync: this,
@@ -667,6 +689,32 @@ class _PenjualChatDetailScreenState extends State<PenjualChatDetailScreen>
     super.dispose();
   }
 
+  Future<void> _loadChatMessagesFromApi() async {
+    final cid = widget.chatItem.chatId;
+    if (cid == null) return;
+    try {
+      final me = await ApiService.getMe();
+      final myId = (me['user']?['id'] as num?)?.toInt();
+      final raw = await ApiService.getChatMessages(cid);
+      if (!mounted) return;
+      setState(() {
+        _messages = raw.map((m) {
+          final senderId = (m['sender_id'] as num?)?.toInt();
+          final timeRaw = (m['created_at'] ?? '').toString();
+          final dt = DateTime.tryParse(timeRaw)?.toLocal();
+          final timeStr = dt != null
+              ? '${dt.hour.toString().padLeft(2, '0')}.${dt.minute.toString().padLeft(2, '0')}'
+              : '';
+          return ChatMessageModel(
+            text: (m['message'] ?? '').toString(),
+            time: timeStr,
+            isFromSeller: myId != null && senderId == myId,
+          );
+        }).toList();
+      });
+    } catch (_) {}
+  }
+
   void _sendMessage() {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
@@ -687,6 +735,11 @@ class _PenjualChatDetailScreenState extends State<PenjualChatDetailScreen>
       widget.chatItem.lastMessage = text;
       widget.chatItem.time = timeStr;
     });
+
+    final cid = widget.chatItem.chatId;
+    if (cid != null) {
+      ApiService.sendMessage(cid, text).catchError((_) {});
+    }
 
     _messageController.clear();
 
@@ -813,15 +866,21 @@ class _PenjualChatDetailScreenState extends State<PenjualChatDetailScreen>
                               height: 42,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
+                                color: const Color(0xFFE5E7EB),
                                 border: Border.all(
                                   color: Colors.white,
                                   width: 1.5,
                                 ),
-                                image: DecorationImage(
-                                  image: AssetImage(widget.chatItem.avatar),
-                                  fit: BoxFit.cover,
-                                ),
+                                image: widget.chatItem.avatar.isNotEmpty
+                                    ? DecorationImage(
+                                        image: AssetImage(widget.chatItem.avatar),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : null,
                               ),
+                              child: widget.chatItem.avatar.isEmpty
+                                  ? const Icon(Icons.person, color: Color(0xFF9CA3AF), size: 22)
+                                  : null,
                             ),
                             const SizedBox(width: 12),
 

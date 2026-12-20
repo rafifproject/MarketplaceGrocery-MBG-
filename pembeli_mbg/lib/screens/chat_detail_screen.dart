@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 
 class ChatMessageModel {
@@ -122,46 +123,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   late List<ChatMessageModel> _messages;
+  int? _storeId;
+  int? _myUserId;
 
   @override
   void initState() {
     super.initState();
     _showUnreadBadge = widget.isUnread;
 
-    // Load initial messages according to store
-    if (widget.storeName.toLowerCase().contains('putri')) {
-      _messages = [
-        ChatMessageModel(
-          text: 'Halo kak! 👋 Terima kasih telah berbelanja di toko sayur kami!',
-          time: '10.13',
-          isFromUser: false,
-        ),
-      ];
-    } else {
-      _messages = [
-        ChatMessageModel(
-          text:
-              'Halo kak! 👋 Stok daging segar hari ini ready : Iga Sapi Backribs, Fresh Beef Ribeye Steak, Daging Sapi Wagyu A5, Beef Sirloin Steak 1953, dan Daging Sapi Yoshinoya Beef Slice. Ada yang bisa Mas Rusdi bantu?',
-          time: '11.13',
-          isFromUser: false,
-        ),
-        ChatMessageModel(
-          text: 'Mas, Iga Sapi Backribsnya bisa kirim ke daerah Reuleut?',
-          time: '11.14',
-          isFromUser: true,
-        ),
-        ChatMessageModel(
-          text: 'Bisa banget kak! mau dipotong sekalian?',
-          time: '11.15',
-          isFromUser: false,
-        ),
-        ChatMessageModel(
-          text: 'Boleh, Mas',
-          time: '11.16',
-          isFromUser: true,
-        ),
-      ];
-    }
+    _messages = [];
+    _loadMessagesFromApi();
 
     _animController = AnimationController(
       vsync: this,
@@ -209,6 +180,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     super.dispose();
   }
 
+  Future<void> _loadMessagesFromApi() async {
+    try {
+      final me = await ApiService.getMe();
+      _myUserId = (me['user']?['id'] as num?)?.toInt();
+      _storeId = await ApiService.resolveStoreIdByName(widget.storeName);
+      if (_storeId == null) return;
+      final raw = await ApiService.getChatMessages(_storeId!);
+      if (!mounted) return;
+      setState(() {
+        _messages = raw.map((m) {
+          final senderId = (m['sender_id'] as num?)?.toInt();
+          final dt = DateTime.tryParse((m['created_at'] ?? '').toString())?.toLocal();
+          final timeStr = dt != null
+              ? '${dt.hour.toString().padLeft(2, '0')}.${dt.minute.toString().padLeft(2, '0')}'
+              : '';
+          return ChatMessageModel(
+            text: (m['message'] ?? '').toString(),
+            time: timeStr,
+            isFromUser: _myUserId != null && senderId == _myUserId,
+          );
+        }).toList();
+      });
+    } catch (_) {}
+  }
+
   void _sendMessage() {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
@@ -228,6 +224,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     });
 
     _messageController.clear();
+
+    if (_storeId != null) {
+      ApiService.sendMessage(_storeId!, text).catchError((_) {});
+    } else {
+      ApiService.resolveStoreIdByName(widget.storeName).then((sid) {
+        if (sid != null) {
+          _storeId = sid;
+          ApiService.sendMessage(sid, text).catchError((_) {});
+        }
+      });
+    }
 
     Future.delayed(const Duration(milliseconds: 100), () {
       if (_scrollController.hasClients) {

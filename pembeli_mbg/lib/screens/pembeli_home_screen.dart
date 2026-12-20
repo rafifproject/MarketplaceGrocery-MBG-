@@ -9,14 +9,19 @@ import 'kategori_seafood_screen.dart';
 import 'kategori_frozen_screen.dart';
 import 'detail_produk_daging_screen.dart';
 import 'chat_detail_screen.dart';
+import 'toko_mas_rusdi_screen.dart';
 import 'notifikasi_screen.dart';
 import 'profile_screen.dart';
 import 'keranjang_screen.dart';
 import 'informasi_order_screen.dart';
 import 'rincian_pesanan_screen.dart';
 import 'nilai_pesanan_screen.dart';
+import 'pembayaran_transfer_screen.dart';
 import '../services/language_service.dart';
+import '../services/address_service.dart';
+import '../services/api_service.dart';
 import '../services/cart_service.dart';
+import '../services/order_service.dart';
 
 class ProductItem {
   final String title;
@@ -110,6 +115,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
   Timer? _bannerTimer;
   int _currentNavIndex = 0;
   int _selectedOrderTabIndex = 0;
+  String _homeSearchQuery = '';
   int _selectedChatFilterIndex = 0; // 0: Semua, 1: Belum Dibaca
   final TextEditingController _chatSearchController = TextEditingController();
   String _chatSearchQuery = '';
@@ -117,77 +123,21 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
 
   final List<String> _orderTabs = const [
     'Semua',
+    'Belum Bayar',
     'Dikemas',
     'Dikirim',
     'Selesai',
     'Dibatalkan',
   ];
 
-  final List<OrderItemData> _orderItems = const [
-    OrderItemData(
-      storeName: 'Toko Daging Mas Rusdi',
-      productTitle: 'Daging Sapi Wagyu A5 250gr',
-      productImage: 'assets/images/product_wagyu.png',
-      price: 'Rp289.900',
-      quantity: 'x1',
-      deliveryAsset: 'assets/images/icon_order_box.png',
-      deliveryTime: '5–10 min',
-      deliveryNote: 'Sedang Dikemas oleh penjual',
-      totalPrice: 'Rp289.900',
-      statusText: 'Dikemas',
-      statusColor: Color(0xFF01A852),
-      categoryStatus: 'Dikemas',
-    ),
-    OrderItemData(
-      storeName: 'FreshOasis Market',
-      storeAction: 'Lihat',
-      productTitle: 'Baby Pak Choi 1 Ikat',
-      productImage: 'assets/images/product_pakchoi.png',
-      price: 'Rp7.000',
-      quantity: 'x2',
-      productAction: 'Detail',
-      deliveryAsset: 'assets/images/icon_order_motor.png',
-      deliveryTime: '20–35 min',
-      deliveryNote: 'Sedang dikirim oleh driver',
-      totalPrice: 'Rp14.000',
-      statusText: 'Dikirim',
-      statusColor: Color(0xFF01A852),
-      categoryStatus: 'Dikirim',
-    ),
-    OrderItemData(
-      storeName: 'Dapur Sejahtera Store',
-      storeAction: 'Nilai',
-      productTitle: 'Norwegian Salmon 500gr',
-      productImage: 'assets/images/product_salmon.png',
-      price: 'Rp152.000',
-      quantity: 'x1',
-      deliveryAsset: 'assets/images/icon_order_motor.png',
-      deliveryTime: '20–35 min',
-      deliveryNote: 'Pesanan sampai tujuan',
-      totalPrice: 'Rp152.000',
-      statusText: 'Selesai',
-      statusColor: Color(0xFF01A852),
-      categoryStatus: 'Selesai',
-    ),
-    OrderItemData(
-      storeName: 'Toserba Pak Zul',
-      productTitle: 'Panci Susu/Milk Pot',
-      productImage: 'assets/images/product_panci.png',
-      price: 'Rp34.000',
-      quantity: 'x1',
-      totalPrice: 'Rp152.000',
-      statusText: 'Dibatalkan',
-      statusColor: Color(0xFFE53935),
-      categoryStatus: 'Dibatalkan',
-    ),
-  ];
+  List<OrderItemData> get _orderItems => OrderService.instance.orders.value;
 
   final List<String> _banners = [
     'assets/images/banner_promo_green.png',
     'assets/images/banner_promo_blue.png',
   ];
 
-  final List<ProductItem> _products = const [
+  List<ProductItem> _products = const [
     ProductItem(
       title: 'Daging Sapi\nWagyu A5 250gr',
       image: 'assets/images/product_wagyu.png',
@@ -213,12 +163,12 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
       sold: '50 Terjual',
     ),
     ProductItem(
-      title: 'Panci Stainless\nSteel 18cm',
-      image: 'assets/images/product_panci.png',
+      title: 'Kecap Bango\nBotol',
+      image: 'assets/images/sembako_kecap.png',
       price: 'Rp34.000',
       rating: '4.7',
       location: 'Banda Sakti',
-      sold: '18 Terjual',
+      sold: '9 Terjual',
     ),
     ProductItem(
       title: 'Dimsum Keju\nFrozen (4 pcs)',
@@ -242,68 +192,12 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _chatItems = [
-      const ChatItemData(
-        storeName: 'Toko Daging Mas Rusdi',
-        username: '@rusdidaging23',
-        lastMessage: 'Anda : Boleh, Mas',
-        time: '11.16',
-        avatar: 'assets/images/avatar_rusdi.png',
-        isOnline: true,
-        isUnread: false,
-        unreadCount: 0,
-      ),
-      const ChatItemData(
-        storeName: 'FreshOasis Market',
-        username: '@FreshLohYaa67',
-        lastMessage: 'Halo kak! Sayur segar siap kami kirim ya 🌱',
-        time: '10.13',
-        avatar: 'assets/images/avatar_freshoasis.png',
-        isOnline: true,
-        isUnread: true,
-        unreadCount: 1,
-      ),
-      const ChatItemData(
-        storeName: 'Warung Sembako Lestari',
-        username: '@LestariSembako34',
-        lastMessage: 'Minyak Bimoli sudah kami packing aman ya kak',
-        time: '08.45',
-        avatar: 'assets/images/avatar_lestari.png',
-        isOnline: false,
-        isUnread: false,
-        unreadCount: 0,
-      ),
-      const ChatItemData(
-        storeName: 'Toserba Pak Zul',
-        username: '@ToserbaPakZul44',
-        lastMessage: 'Panci susu ready stock ya kak!',
-        time: 'Kemarin',
-        avatar: 'assets/images/avatar_pakzul.png',
-        isOnline: true,
-        isUnread: false,
-        unreadCount: 0,
-      ),
-      const ChatItemData(
-        storeName: 'Saji Cepat Frozen',
-        username: '@FrozenCepat65',
-        lastMessage: 'Dimsum dan bakso ikan sudah dikemas beku kak 🥟',
-        time: 'Kemarin',
-        avatar: 'assets/images/avatar_sajicepat.png',
-        isOnline: false,
-        isUnread: false,
-        unreadCount: 0,
-      ),
-      const ChatItemData(
-        storeName: 'Dapur Sejahtera Store',
-        username: '@dapursejahtera123',
-        lastMessage: 'Salmon dan cumi asin fresh siap kirim kak 🐟',
-        time: '12 Okt',
-        avatar: 'assets/images/avatar_dapursejahtera.png',
-        isOnline: false,
-        isUnread: false,
-        unreadCount: 0,
-      ),
-    ];
+    _chatItems = [];
+    CartService.instance.syncFromApi();
+    OrderService.instance.syncFromApi();
+    AddressService.instance.syncFromApi();
+    _loadChatsFromApi();
+    _loadProductsFromApi();
     // Smart animation: changes banner with 1000ms transition every 3.5s
     _bannerTimer = Timer.periodic(const Duration(milliseconds: 3500), (timer) {
       if (mounted) {
@@ -312,6 +206,67 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
         });
       }
     });
+  }
+
+  Future<void> _loadProductsFromApi() async {
+    try {
+      final raw = await ApiService.getProducts();
+      if (!mounted || raw.isEmpty) return;
+      final mapped = raw.map<ProductItem>((p) {
+        final fullName = (p['name'] ?? 'Produk').toString();
+        final words = fullName.split(' ');
+        final mid = (words.length / 2).ceil();
+        final title = words.length > 1
+            ? '${words.take(mid).join(' ')}\n${words.skip(mid).join(' ')}'
+            : fullName;
+        final priceNum = (p['price'] as num?)?.toInt() ?? 0;
+        final soldNum = (p['sold_count'] as num?)?.toInt() ?? 0;
+        return ProductItem(
+          title: title,
+          image: (p['image'] ?? 'assets/images/daging_wagyu.png').toString(),
+          price: 'Rp$priceNum',
+          rating: (p['rating'] ?? '5.0').toString(),
+          location: (p['location'] ?? 'Blang Pulo').toString(),
+          sold: '$soldNum Terjual',
+          badge: p['is_terlaris'] == true ? 'Terlaris' : null,
+        );
+      }).toList();
+
+      setState(() {
+        _products = mapped;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadChatsFromApi() async {
+    try {
+      final raw = await ApiService.getChats();
+      if (!mounted || raw.isEmpty) return;
+      setState(() {
+        _chatItems = raw.map<ChatItemData>((c) {
+          final store = (c['store'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+          final msgs = (c['messages'] as List<dynamic>?) ?? [];
+          final lastMsg = msgs.isNotEmpty ? msgs.first as Map<String, dynamic> : <String, dynamic>{};
+          final storeName = (store['name'] ?? 'Toko').toString();
+          final timeRaw = (lastMsg['created_at'] ?? '').toString();
+          final dt = DateTime.tryParse(timeRaw)?.toLocal();
+          final timeStr = dt != null
+              ? '${dt.hour.toString().padLeft(2, '0')}.${dt.minute.toString().padLeft(2, '0')}'
+              : '';
+
+          return ChatItemData(
+            storeName: storeName,
+            username: '@${(store['handle'] ?? 'toko').toString()}',
+            lastMessage: (lastMsg['message'] ?? '').toString(),
+            time: timeStr,
+            avatar: StoreData.getStoreByName(storeName).avatar,
+            isOnline: store['is_open'] == true,
+            isUnread: false,
+            unreadCount: 0,
+          );
+        }).toList();
+      });
+    } catch (_) {}
   }
 
   @override
@@ -489,10 +444,12 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                     offset: Offset(0, 4),
                   ),
                 ],
-                image: const DecorationImage(
-                  image: AssetImage('assets/images/avatar_amba.png'),
-                  fit: BoxFit.cover,
-                ),
+                color: const Color(0xFFE5E7EB),
+              ),
+              child: const Icon(
+                Icons.person,
+                size: 22,
+                color: Color(0xFF9CA3AF),
               ),
             ),
           ),
@@ -527,6 +484,11 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
             ),
             alignment: Alignment.centerLeft,
             child: TextField(
+              onChanged: (val) {
+                setState(() {
+                  _homeSearchQuery = val.trim().toLowerCase();
+                });
+              },
               style: const TextStyle(fontSize: 13.5),
               decoration: InputDecoration(
                 hintText: LanguageService.instance.tr('Cari Produk', 'Search Product'),
@@ -797,7 +759,11 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
         return Wrap(
           spacing: 12,
           runSpacing: 14,
-          children: _products
+          children: (_homeSearchQuery.isEmpty
+                  ? _products
+                  : _products
+                      .where((p) => p.title.toLowerCase().contains(_homeSearchQuery))
+                      .toList())
               .map((p) => _buildProductCard(p, cardWidth))
               .toList(),
         );
@@ -1168,61 +1134,66 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
 
   // Konten Tab Order Sesuai Mockup Figma (Font Baloo Tammudu 2 & Warna Hijau 9FC89F)
   Widget _buildOrderTabContent() {
-    final filteredOrders = _selectedOrderTabIndex == 0
-        ? _orderItems
-        : _orderItems
-            .where((item) =>
-                item.categoryStatus.toLowerCase() ==
-                _orderTabs[_selectedOrderTabIndex].toLowerCase())
-            .toList();
+    return ValueListenableBuilder<List<OrderItemData>>(
+      valueListenable: OrderService.instance.orders,
+      builder: (context, orderList, _) {
+        final filteredOrders = _selectedOrderTabIndex == 0
+            ? orderList
+            : orderList
+                .where((item) =>
+                    item.categoryStatus.toLowerCase() ==
+                    _orderTabs[_selectedOrderTabIndex].toLowerCase())
+                .toList();
 
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          const SizedBox(height: 18),
+        return SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              const SizedBox(height: 18),
 
-          // Judul "Order" Putih dengan Font Baloo Tammudu 2 & Drop Shadow
-          Text(
-            'Order',
-            style: const TextStyle(
-              fontFamily: 'Baloo Tammudu 2',
-              fontSize: 64.0,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.5,
-              height: 0.95,
-              shadows: [
-                Shadow(
-                  color: Color.fromRGBO(0, 0, 0, 0.25),
-                  offset: Offset(0, 4),
-                  blurRadius: 4.0,
+              // Judul "Order" Putih dengan Font Baloo Tammudu 2 & Drop Shadow
+              Text(
+                'Order',
+                style: const TextStyle(
+                  fontFamily: 'Baloo Tammudu 2',
+                  fontSize: 64.0,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: -0.5,
+                  height: 0.95,
+                  shadows: [
+                    Shadow(
+                      color: Color.fromRGBO(0, 0, 0, 0.25),
+                      offset: Offset(0, 4),
+                      blurRadius: 4.0,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Tab Bar Filter (Semua, Belum Bayar, Dikemas, Dikirim, Selesai, Dibatalkan)
+              _buildOrderFilterBar(),
+
+              const SizedBox(height: 12),
+
+              // List Card Pesanan
+              Expanded(
+                child: ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.only(top: 4, bottom: 90),
+                  itemCount: filteredOrders.length,
+                  itemBuilder: (context, index) {
+                    final item = filteredOrders[index];
+                    return _buildOrderCard(item);
+                  },
+                ),
+              ),
+            ],
           ),
-
-          const SizedBox(height: 16),
-
-          // Tab Bar Filter (Semua, Dikemas, Dikirim, Selesai, Dibatalkan)
-          _buildOrderFilterBar(),
-
-          const SizedBox(height: 12),
-
-          // List Card Pesanan
-          Expanded(
-            child: ListView.builder(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.only(top: 4, bottom: 90),
-              itemCount: filteredOrders.length,
-              itemBuilder: (context, index) {
-                final item = filteredOrders[index];
-                return _buildOrderCard(item);
-              },
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1364,7 +1335,31 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const NilaiPesananScreen(),
+                          builder: (context) => NilaiPesananScreen(productName: item.productTitle),
+                        ),
+                      );
+                    } else if (item.storeAction == 'Bayar') {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => PembayaranTransferScreen(
+                            totalPayment: int.tryParse(item.totalPrice.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+                            storeName: item.storeName,
+                            productTitle: item.productTitle,
+                            productImage: item.productImage,
+                            option: const TransferOption(
+                              id: 'bsi',
+                              name: 'BSI (Bank Syariah Indonesia)',
+                              subName: 'Verifikasi Otomatis',
+                              type: TransferType.bank,
+                              accountNumber: '7123 4567 8901',
+                              accountHolder: 'PT MY BIG GROCERY INDONESIA',
+                              brandColor: Color(0xFF00A39D),
+                              icon: Icons.account_balance_rounded,
+                            ),
+                            unitPrice: int.tryParse(item.price.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+                            quantity: 1,
+                          ),
                         ),
                       );
                     }
@@ -2248,6 +2243,11 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
           setState(() {
             _currentNavIndex = index;
           });
+          if (index == 4) {
+            _loadChatsFromApi();
+          } else if (index == 3) {
+            OrderService.instance.syncFromApi();
+          }
         },
         behavior: HitTestBehavior.opaque,
         child: Column(

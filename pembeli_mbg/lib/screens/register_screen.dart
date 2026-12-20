@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/google_account_sheet.dart';
 
@@ -36,18 +39,65 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _showGoogleAccountPicker() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (bottomSheetContext) => GoogleAccountSheet(
-        onSelectAmba: () {
-          Navigator.pop(bottomSheetContext);
-          widget.onLoginSuccess?.call();
-        },
-      ),
-    );
+  Future<void> _showGoogleAccountPicker() async {
+    try {
+      final account = await GoogleSignIn(
+        clientId: kIsWeb ? '533482120790-bd2jhi4hpggim32jbgc7me6uo9tahtmi.apps.googleusercontent.com' : null,
+        scopes: ['email'],
+      ).signIn();
+      if (account == null) return;
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      final accessToken = auth.accessToken;
+      if (idToken == null && accessToken == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal mendapatkan token Google.')),
+        );
+        return;
+      }
+      await ApiService.googleLogin(idToken: idToken, accessToken: accessToken);
+      if (!mounted) return;
+      _showSuccessDialog();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Daftar Google gagal: ${e.toString().replaceFirst('Exception: ', '')}')),
+      );
+    }
+  }
+
+  Future<void> _handleRegister() async {
+    final name = _nameController.text.trim().isNotEmpty
+        ? _nameController.text.trim()
+        : _usernameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nama, email, dan password wajib diisi.')),
+      );
+      return;
+    }
+
+    if (password != _confirmPasswordController.text) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Konfirmasi password tidak cocok.')),
+      );
+      return;
+    }
+
+    try {
+      await ApiService.register(name: name, email: email, password: password);
+      if (!mounted) return;
+      _showSuccessDialog();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
   }
 
   void _showSuccessDialog() {
@@ -341,7 +391,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                           // Tombol Daftar
                           GestureDetector(
-                            onTap: _showSuccessDialog,
+                            onTap: _handleRegister,
                             child: Container(
                               height: 44,
                               decoration: BoxDecoration(

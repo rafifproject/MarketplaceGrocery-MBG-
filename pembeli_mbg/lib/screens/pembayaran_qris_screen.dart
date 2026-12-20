@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/cart_service.dart';
+import '../services/order_service.dart';
 import 'pesanan_selesai_screen.dart';
 
 class PembayaranQrisScreen extends StatefulWidget {
   final int totalPayment;
+  final String? productTitle;
 
   const PembayaranQrisScreen({
     super.key,
     required this.totalPayment,
+    this.productTitle,
   });
 
   @override
@@ -75,6 +78,9 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
         // Simulasi verifikasi sukses pembayaran QRIS
         Future.delayed(const Duration(seconds: 2), () {
           if (mounted) {
+            if (widget.productTitle != null) {
+              OrderService.instance.markOrderAsPaid(widget.productTitle!);
+            }
             CartService.instance.clearCart();
             Navigator.pushReplacement(
               context,

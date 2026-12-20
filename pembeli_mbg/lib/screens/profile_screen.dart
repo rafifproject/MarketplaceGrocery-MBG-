@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import '../services/language_service.dart';
 import '../widgets/mbg_background.dart';
 import 'alamat_saya_screen.dart';
@@ -20,11 +21,142 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   // User profile state variables
-  String _nama = 'Amba';
-  String _username = '@ambalohya56';
-  String _noTelepon = '0812****7890';
-  String _email = 'am******5@gmail.com';
-  String _jenisKelamin = 'Atur Sekarang'; // or 'Laki-laki', 'Perempuan'
+  String _nama = '-';
+  String _username = '-';
+  String _noTelepon = 'Atur Sekarang';
+  String _email = '-';
+  String _jenisKelamin = 'Atur Sekarang';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final data = await ApiService.getMe();
+      final user = data['user'] as Map<String, dynamic>?;
+      if (user == null || !mounted) return;
+      setState(() {
+        _nama = (user['name'] ?? '-').toString();
+        final uname = (user['username'] ?? '').toString();
+        _username = uname.isNotEmpty ? '@$uname' : '-';
+        final phone = (user['phone'] ?? '').toString();
+        _noTelepon = phone.isNotEmpty ? phone : 'Atur Sekarang';
+        _email = (user['email'] ?? '-').toString();
+      });
+    } catch (_) {
+      // Abaikan jika belum login
+    }
+  }
+
+  void _showPin6BoxSheet() {
+    final controllers = List.generate(6, (_) => TextEditingController());
+    final focusNodes = List.generate(6, (_) => FocusNode());
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (bottomSheetContext) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 24,
+            bottom: MediaQuery.of(bottomSheetContext).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Masukkan 6 Digit PIN',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF222222),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(6, (index) {
+                  return SizedBox(
+                    width: 44,
+                    height: 52,
+                    child: TextField(
+                      controller: controllers[index],
+                      focusNode: focusNodes[index],
+                      autofocus: index == 0,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      maxLength: 1,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF222222),
+                      ),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        filled: true,
+                        fillColor: const Color(0xFFE8E8E8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      onChanged: (val) {
+                        if (val.isNotEmpty && index < 5) {
+                          focusNodes[index + 1].requestFocus();
+                        } else if (val.isEmpty && index > 0) {
+                          focusNodes[index - 1].requestFocus();
+                        }
+                      },
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: () {
+                  final pin = controllers.map((c) => c.text.trim()).join();
+                  if (pin.length != 6) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('PIN harus 6 digit angka.')),
+                    );
+                    return;
+                  }
+                  Navigator.pop(bottomSheetContext);
+                  ApiService.updateProfile(transactionPin: pin);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('PIN berhasil disimpan.')),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF01A852),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Simpan PIN',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   // Generic Edit Bottom Sheet (for Nama, Username, No Telepon, Email)
   void _showEditFieldSheet({
@@ -388,6 +520,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   height: 86,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
+                    color: const Color(0xFFE5E7EB),
                     border: Border.all(color: Colors.white, width: 2.2),
                     boxShadow: const [
                       BoxShadow(
@@ -396,10 +529,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         offset: Offset(0, 3),
                       ),
                     ],
-                    image: const DecorationImage(
-                      image: AssetImage('assets/images/avatar_amba.png'),
-                      fit: BoxFit.cover,
-                    ),
+                  ),
+                  child: const Icon(
+                    Icons.person,
+                    size: 40,
+                    color: Color(0xFF9CA3AF),
                   ),
                 ),
                 Positioned(
@@ -458,6 +592,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 actionButtonText: tr('Ubah Nama', 'Change Name'),
                 onSaved: (val) {
                   setState(() => _nama = val);
+                  ApiService.updateProfile(name: val);
                 },
               );
             },
@@ -476,6 +611,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 actionButtonText: tr('Ubah Username', 'Change Username'),
                 onSaved: (val) {
                   setState(() => _username = val);
+                  ApiService.updateProfile(username: val.replaceFirst('@', ''));
                 },
               );
             },
@@ -494,9 +630,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 actionButtonText: tr('Ubah No Telepon', 'Change Phone Number'),
                 onSaved: (val) {
                   setState(() => _noTelepon = val);
+                  ApiService.updateProfile(phone: val);
                 },
               );
             },
+          ),
+
+          const SizedBox(height: 6.5),
+
+          // PIN 6 Digit
+          _buildFieldPill(
+            label: 'PIN',
+            value: 'Atur Sekarang',
+            onTap: _showPin6BoxSheet,
           ),
 
           const SizedBox(height: 6.5),

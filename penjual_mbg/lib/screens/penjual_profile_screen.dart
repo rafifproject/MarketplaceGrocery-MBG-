@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/penjual_capsule_header.dart';
 import 'informasi_toko_screen.dart';
@@ -40,6 +41,24 @@ class _PenjualProfileScreenState extends State<PenjualProfileScreen> {
   String _currentLanguage = 'Bahasa Indonesia';
 
   File? _avatarFile;
+  String? _storeAvatar;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStoreAvatar();
+  }
+
+  Future<void> _loadStoreAvatar() async {
+    try {
+      final me = await ApiService.getMe();
+      final store = me['user']?['store'] as Map<String, dynamic>?;
+      final avatar = ApiService.resolveStoreAvatar(store?['name']?.toString());
+      if (mounted) {
+        setState(() => _storeAvatar = avatar);
+      }
+    } catch (_) {}
+  }
   final ImagePicker _picker = ImagePicker();
 
   Future<void> _pickAvatar() async {
@@ -322,15 +341,16 @@ class _PenjualProfileScreenState extends State<PenjualProfileScreen> {
                                 clipBehavior: Clip.antiAlias,
                                 child: _avatarFile != null
                                     ? Image.file(_avatarFile!, fit: BoxFit.cover)
-                                    : Image.asset(
-                                        'assets/images/avatar_seller_figma.png',
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => const Icon(
-                                          Icons.person,
-                                          size: 60,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
+                                    : (_storeAvatar != null
+                                        ? Image.asset(_storeAvatar!, fit: BoxFit.cover)
+                                        : Container(
+                                            color: const Color(0xFFE5E7EB),
+                                            child: const Icon(
+                                              Icons.storefront,
+                                              size: 46,
+                                              color: Color(0xFF9CA3AF),
+                                            ),
+                                          )),
                               ),
                             ),
 

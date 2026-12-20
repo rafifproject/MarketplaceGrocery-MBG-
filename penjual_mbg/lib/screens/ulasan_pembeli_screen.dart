@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 
 /// Halaman Ulasan Pembeli & Balasan Penjual
 /// 100% Presisi Identik Desain Figma:
@@ -23,6 +24,7 @@ class _UlasanPembeliScreenState extends State<UlasanPembeliScreen> {
   final TextEditingController _replyController = TextEditingController();
   bool _isReplied = false;
   String _sellerReply = '';
+  int? _reviewId;
 
   @override
   void initState() {
@@ -31,6 +33,27 @@ class _UlasanPembeliScreenState extends State<UlasanPembeliScreen> {
       _isReplied = true;
       _sellerReply = widget.order!['sellerReply'] as String;
     }
+    _loadReviewFromApi();
+  }
+
+  Future<void> _loadReviewFromApi() async {
+    try {
+      final reviews = await ApiService.getReviews();
+      if (reviews.isEmpty || !mounted) return;
+      final title = (widget.order?['title'] ?? '').toString().toLowerCase();
+      final matched = reviews.firstWhere(
+        (r) => (r['product']?['name'] ?? '').toString().toLowerCase().contains(title),
+        orElse: () => reviews.first,
+      ) as Map<String, dynamic>;
+
+      setState(() {
+        _reviewId = (matched['id'] as num?)?.toInt();
+        if (matched['seller_reply'] != null && matched['seller_reply'].toString().isNotEmpty) {
+          _sellerReply = matched['seller_reply'].toString();
+          _isReplied = true;
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -47,6 +70,10 @@ class _UlasanPembeliScreenState extends State<UlasanPembeliScreen> {
         : 'Aamiin, makasih atas ulasan baiknya, terima kasih sudah berbelanja di Toko Daging Mas Rusdi, yaa!';
 
     _showSuccessPopup();
+
+    if (_reviewId != null) {
+      ApiService.replyReview(reviewId: _reviewId!, reply: reply).catchError((_) {});
+    }
 
     setState(() {
       _sellerReply = reply;

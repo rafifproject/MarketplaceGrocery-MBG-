@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+import 'api_service.dart';
+import '../screens/pembeli_home_screen.dart';
+import '../screens/pembayaran_transfer_screen.dart';
+
+class OrderService {
+  OrderService._();
+  static final OrderService instance = OrderService._();
+  final Map<String, int> _orderIdsByProduct = {};
+  String? _lastCheckoutProduct;
+  DateTime? _lastCheckoutAt;
+
+  Future<void> syncFromApi() async {
+    try {
+      final rawOrders = await ApiService.getOrders();
+      if (rawOrders.isEmpty) return;
+
+      final mapped = rawOrders.map<OrderItemData>((o) {
+        final items = (o['items'] as List<dynamic>?) ?? [];
+        final firstItem = items.isNotEmpty ? items.first as Map<String, dynamic> : <String, dynamic>{};
+        final store = (o['store'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+        final status = (o['status'] ?? 'belum_bayar').toString();
+
+        final categoryStatus = switch (status) {
+          'belum_bayar' => 'Belum Bayar',
+          'belum_diproses' || 'dikemas' => 'Dikemas',
+          'dikirim' => 'Dikirim',
+          'selesai' => 'Selesai',
+          'dibatalkan' => 'Dibatalkan',
+          _ => 'Dikemas',
+        };
+
+        final priceNum = (firstItem['price'] as num?)?.toInt() ?? 0;
+        final totalNum = (o['total_price'] as num?)?.toInt() ?? 0;
+        final qty = (firstItem['quantity'] as num?)?.toInt() ?? 1;
+
+        return OrderItemData(
+          storeName: (store['name'] ?? 'Toko').toString(),
+          productTitle: (firstItem['product_name'] ?? 'Produk').toString(),
+          productImage: (firstItem['product_image'] ?? 'assets/images/daging_wagyu.png').toString(),
+          price: 'Rp$priceNum',
+          quantity: 'x$qty',
+          deliveryAsset: status == 'dikirim' || status == 'selesai'
+              ? 'assets/images/icon_order_motor.png'
+              : 'assets/images/icon_order_box.png',
+          deliveryTime: (o['delivery_estimate'] ?? '15–30 min').toString(),
+          deliveryNote: (o['delivery_note'] ?? 'Status: $categoryStatus').toString(),
+          totalPrice: 'Rp$totalNum',
+          statusText: categoryStatus,
+          statusColor: status == 'dibatalkan' ? const Color(0xFFEF4444) : const Color(0xFF01A852),
+          categoryStatus: categoryStatus,
+        );
+      }).toList();
+
+      orders.value = mapped;
+    } catch (_) {
+      // Tetap gunakan data yang ada jika belum login / offline
+    }
+  }
+
+  final ValueNotifier<List<OrderItemData>> orders = ValueNotifier<List<OrderItemData>>([]);
+
+  // Tambahkan pesanan yang sedang menunggu pembayaran transfer (Status: Belum Dibayar)
+  void addPendingTransferOrder({
+    required String storeName,
+    required String productTitle,
+    required String productImage,
+    required int unitPrice,
+    required int quantity,
+    required int totalPayment,
+    required TransferOption option,
+    String paymentMethod = 'transfer',
+  }) {
+    final formatPrice = (int val) {
+      final s = val.toString();
+      final buf = StringBuffer();
+      for (int i = 0; i < s.length; i++) {
+        if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
+        buf.write(s[i]);
+      }
+      return 'Rp$buf';
+    };
+
+    // Hapus jika sudah ada item pending sebelumnya dari toko yang sama
+    final currentList = List<OrderItemData>.from(orders.value);
+    currentList.removeWhere((item) =>
+        item.categoryStatus == 'Belum Bayar' && item.productTitle == productTitle);
+
+    final pendingItem = OrderItemData(
+      storeName: storeName,
+      storeAction: 'Bayar',
+      productTitle: productTitle,
+      productImage: productImage,
+      price: formatPrice(unitPrice),
+      quantity: 'x$quantity',
+      productAction: 'Detail',
+      deliveryIcon: Icons.timer_outlined,
+      deliveryTime: '23:59:45',
+      deliveryNote: 'Menunggu transfer (${option.name})',
+      totalPrice: formatPrice(totalPayment),
+      statusText: 'Belum Dibayar',
+      statusColor: const Color(0xFFEA580C), // Warna Oranye Menunggu
+      categoryStatus: 'Belum Bayar',
+    );
+
+    final alreadyPending = currentList.any(
+      (o) => o.productTitle == productTitle && o.categoryStatus == 'Belum Bayar',
+    );
+    final isDuplicateBurst = _lastCheckoutProduct == productTitle &&
+        _lastCheckoutAt != null &&
+        DateTime.now().difference(_lastCheckoutAt!).inSeconds < 5;
+    if (alreadyPending || isDuplicateBurst) return;
+
+    _lastCheckoutProduct = productTitle;
+    _lastCheckoutAt = DateTime.now();
+
+    currentList.insert(0, pendingItem);
+    orders.value = currentList;
+    ApiService.checkout(
+      paymentMethod: paymentMethod,
+      totalPrice: totalPayment,
+      items: [
+        {'product_name': productTitle, 'quantity': quantity},
+      ],
+    ).then((res) {
+      final list = res['orders'] as List<dynamic>?;
+      if (list != null && list.isNotEmpty) {
+        final id = (list.first['id'] as num?)?.toInt();
+        if (id != null) {
+          _orderIdsByProduct[productTitle] = id;
+        }
+      }
+    }).catchError((_) {});
+  }
+
+  // Ubah status pesanan menjadi Dikemas setelah user bayar / verifikasi
+  void markOrderAsPaid(String productTitle) {
+    final currentList = List<OrderItemData>.from(orders.value);
+    for (int i = 0; i < currentList.length; i++) {
+      if (currentList[i].productTitle == productTitle &&
+          currentList[i].categoryStatus == 'Belum Bayar') {
+        currentList[i] = OrderItemData(
+          storeName: currentList[i].storeName,
+          storeAction: 'Lihat',
+          productTitle: currentList[i].productTitle,
+          productImage: currentList[i].productImage,
+          price: currentList[i].price,
+          quantity: currentList[i].quantity,
+          productAction: 'Detail',
+          deliveryAsset: 'assets/images/icon_order_box.png',
+          deliveryTime: '5–10 min',
+          deliveryNote: 'Sedang Dikemas oleh penjual',
+          totalPrice: currentList[i].totalPrice,
+          statusText: 'Dikemas',
+          statusColor: const Color(0xFF01A852),
+          categoryStatus: 'Dikemas',
+        );
+        break;
+      }
+    }
+    orders.value = currentList;
+    final orderId = _orderIdsByProduct[productTitle];
+    if (orderId != null) {
+      ApiService.confirmPayment(orderId).catchError((_) {});
+    }
+  }
+}

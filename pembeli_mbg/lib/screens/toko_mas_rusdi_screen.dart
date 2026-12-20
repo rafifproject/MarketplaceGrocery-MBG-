@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import 'keranjang_screen.dart';
 import 'detail_produk_daging_screen.dart';
 import 'chat_detail_screen.dart';
@@ -364,6 +365,49 @@ class _TokoMasRusdiScreenState extends State<TokoMasRusdiScreen> {
     _storeAvatar = widget.storeAvatar ?? preset.avatar;
     _followersCount = widget.followersCount ?? preset.followersCount;
     _allProducts = widget.products ?? preset.products;
+    _loadStoreFromApi();
+  }
+
+  Future<void> _loadStoreFromApi() async {
+    try {
+      final rawProducts = await ApiService.getProducts();
+      final matching = rawProducts.where((p) {
+        final store = p['store'] as Map<String, dynamic>?;
+        final sName = (store?['name'] ?? '').toString().toLowerCase();
+        return sName == _storeName.toLowerCase();
+      }).toList();
+
+      if (matching.isEmpty || !mounted) return;
+
+      final mapped = matching.map<StoreProductItem>((p) {
+        final fullName = (p['name'] ?? 'Produk').toString();
+        final words = fullName.split(' ');
+        final mid = (words.length / 2).ceil();
+        final line1 = words.take(mid).join(' ');
+        final line2 = words.skip(mid).join(' ');
+        final priceNum = (p['price'] as num?)?.toInt() ?? 0;
+        final soldNum = (p['sold_count'] as num?)?.toInt() ?? 0;
+
+        return StoreProductItem(
+          titleLine1: line1,
+          titleLine2: line2,
+          image: (p['image'] ?? 'assets/images/daging_wagyu.png').toString(),
+          price: 'Rp$priceNum',
+          priceNumber: priceNum,
+          rating: (p['rating'] ?? '5.0').toString(),
+          location: (p['location'] ?? 'Blang Pulo').toString(),
+          sold: '$soldNum Terjual',
+          soldCount: soldNum,
+          isTerlaris: p['is_terlaris'] == true,
+        );
+      }).toList();
+
+      setState(() {
+        _allProducts = mapped;
+      });
+    } catch (_) {
+      // Tetap gunakan data fallback jika offline
+    }
   }
 
   @override

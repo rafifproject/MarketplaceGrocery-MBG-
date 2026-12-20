@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../services/address_service.dart';
 import '../services/cart_service.dart';
+import '../services/order_service.dart';
 import '../widgets/mbg_background.dart';
 import 'pembayaran_qris_screen.dart';
+import 'pembayaran_transfer_screen.dart';
 import 'pesanan_selesai_screen.dart';
 import '../widgets/beef_asset_image.dart';
 
@@ -40,8 +42,87 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
   // Pilihan Opsi Pengiriman: 0 = GrabExpress (Rp3.000), 1 = GoSend (Rp5.000)
   int _selectedShippingIndex = 0;
 
-  // Pilihan Metode Pembayaran: 0 = QRIS, 1 = COD
+  // Pilihan Metode Pembayaran: 0 = QRIS, 1 = COD, 2 = Transfer
   int _selectedPaymentIndex = 0;
+
+  // Sub-metode Transfer: 0 = Bank, 1 = E-Wallet
+  int _selectedTransferCategory = 0;
+  int _selectedBankIndex = 0;
+  int _selectedEWalletIndex = 0;
+
+  final List<TransferOption> _bankOptions = const [
+    TransferOption(
+      id: 'bsi',
+      name: 'BSI (Bank Syariah Indonesia)',
+      subName: 'Verifikasi Otomatis',
+      type: TransferType.bank,
+      accountNumber: '7123 4567 8901',
+      accountHolder: 'PT MY BIG GROCERY INDONESIA',
+      brandColor: Color(0xFF00A39D),
+      icon: Icons.account_balance_rounded,
+    ),
+    TransferOption(
+      id: 'aceh',
+      name: 'Bank Aceh Syariah',
+      subName: 'Verifikasi Otomatis',
+      type: TransferType.bank,
+      accountNumber: '0123 4567 8901',
+      accountHolder: 'PT MY BIG GROCERY INDONESIA',
+      brandColor: Color(0xFF00753B),
+      icon: Icons.account_balance_rounded,
+    ),
+    TransferOption(
+      id: 'bsn',
+      name: 'BSN (Bank Syariah)',
+      subName: 'Verifikasi Otomatis',
+      type: TransferType.bank,
+      accountNumber: '8823 4567 8901',
+      accountHolder: 'PT MY BIG GROCERY INDONESIA',
+      brandColor: Color(0xFF0D47A1),
+      icon: Icons.account_balance_rounded,
+    ),
+  ];
+
+  final List<TransferOption> _eWalletOptions = const [
+    TransferOption(
+      id: 'dana',
+      name: 'DANA',
+      subName: 'Transfer Instan Saldo',
+      type: TransferType.eWallet,
+      accountNumber: '0812-7890-4567',
+      accountHolder: 'MY BIG GROCERY (DANA)',
+      brandColor: Color(0xFF118EEA),
+      icon: Icons.account_balance_wallet_rounded,
+    ),
+    TransferOption(
+      id: 'gopay',
+      name: 'GoPay',
+      subName: 'Transfer Instan Saldo',
+      type: TransferType.eWallet,
+      accountNumber: '0812-7890-4567',
+      accountHolder: 'MY BIG GROCERY (GOPAY)',
+      brandColor: Color(0xFF00AED6),
+      icon: Icons.account_balance_wallet_rounded,
+    ),
+    TransferOption(
+      id: 'ovo',
+      name: 'OVO',
+      subName: 'Transfer Instan Saldo',
+      type: TransferType.eWallet,
+      accountNumber: '0812-7890-4567',
+      accountHolder: 'MY BIG GROCERY (OVO)',
+      brandColor: Color(0xFF4C3494),
+      icon: Icons.account_balance_wallet_rounded,
+    ),
+  ];
+
+  TransferOption get _currentTransferOption {
+    if (_selectedTransferCategory == 0) {
+      return _bankOptions[_selectedBankIndex];
+    } else {
+      return _eWalletOptions[_selectedEWalletIndex];
+    }
+  }
 
   late List<CheckoutProductItem> _checkoutItems;
 
@@ -68,6 +149,10 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
     {
       'name': 'Bayar di tempat (COD)',
       'iconAsset': 'assets/images/ic_pay_cod.png',
+    },
+    {
+      'name': 'Transfer',
+      'iconAsset': 'assets/images/ic_pay_transfer.png',
     },
   ];
 
@@ -599,52 +684,338 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
 
             return Padding(
               padding: EdgeInsets.only(bottom: index < _paymentMethods.length - 1 ? 8.0 : 0),
-              child: GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _selectedPaymentIndex = index;
-                  });
-                },
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
-                  decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFFA5DFBF) : const Color(0xFFEBEBEB),
-                    borderRadius: BorderRadius.circular(10.0),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color.fromRGBO(0, 0, 0, 0.25),
-                        offset: Offset(0, 4),
-                        blurRadius: 4.0,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _selectedPaymentIndex = index;
+                      });
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
+                      decoration: BoxDecoration(
+                        color: isSelected ? const Color(0xFFA5DFBF) : const Color(0xFFEBEBEB),
+                        borderRadius: BorderRadius.circular(10.0),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color.fromRGBO(0, 0, 0, 0.25),
+                            offset: Offset(0, 4),
+                            blurRadius: 4.0,
+                          ),
+                        ],
                       ),
-                    ],
+                      child: Row(
+                        children: [
+                          Image.asset(
+                            method['iconAsset'] as String,
+                            width: 26,
+                            height: 26,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Icon(
+                              index == 0
+                                  ? Icons.qr_code_2_rounded
+                                  : index == 1
+                                      ? Icons.payments_outlined
+                                      : Icons.swap_horiz_rounded,
+                              size: 26,
+                              color: const Color(0xFF334155),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Text(
+                                  method['name'] as String,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                                if (index == 2 && isSelected) ...[
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      '(${_currentTransferOption.name})',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF0F5132),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (index == 2)
+                            Icon(
+                              isSelected ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                              color: isSelected ? const Color(0xFF0F5132) : const Color(0xFF64748B),
+                              size: 20,
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      Image.asset(
-                        method['iconAsset'] as String,
-                        width: 26,
-                        height: 26,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => Icon(
-                          index == 0 ? Icons.qr_code_2_rounded : Icons.payments_outlined,
-                          size: 26,
-                          color: const Color(0xFF334155),
-                        ),
+
+                  // Sub-panel pemilihan Transfer (Bank atau E-Wallet)
+                  if (index == 2 && isSelected) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
                       ),
-                      const SizedBox(width: 12),
-                      Text(
-                        method['name'] as String,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1E293B),
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Tab Kategori: [ Transfer Bank ] & [ E-Wallet ]
+                          Row(
+                            children: [
+                              // Tab Bank
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedTransferCategory = 0;
+                                    });
+                                  },
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _selectedTransferCategory == 0
+                                          ? const Color(0xFF01A852)
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: _selectedTransferCategory == 0
+                                            ? const Color(0xFF01A852)
+                                            : const Color(0xFFCBD5E1),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      'Transfer Bank',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: _selectedTransferCategory == 0
+                                            ? Colors.white
+                                            : const Color(0xFF475569),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+
+                              // Tab E-Wallet
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedTransferCategory = 1;
+                                    });
+                                  },
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _selectedTransferCategory == 1
+                                          ? const Color(0xFF01A852)
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: _selectedTransferCategory == 1
+                                            ? const Color(0xFF01A852)
+                                            : const Color(0xFFCBD5E1),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      'E-Wallet',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: _selectedTransferCategory == 1
+                                            ? Colors.white
+                                            : const Color(0xFF475569),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 10),
+
+                          // Daftar Opsi Sesuai Kategori
+                          if (_selectedTransferCategory == 0) ...[
+                            // 3 Bank: BSI, Bank Aceh, BSN
+                            ...List.generate(_bankOptions.length, (bankIdx) {
+                              final bank = _bankOptions[bankIdx];
+                              final isBankActive = _selectedBankIndex == bankIdx;
+
+                              return Padding(
+                                padding: EdgeInsets.only(bottom: bankIdx < _bankOptions.length - 1 ? 8 : 0),
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedBankIndex = bankIdx;
+                                    });
+                                  },
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                    decoration: BoxDecoration(
+                                      color: isBankActive ? const Color(0xFFECFDF5) : Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: isBankActive ? const Color(0xFF01A852) : const Color(0xFFE2E8F0),
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 32,
+                                          height: 32,
+                                          decoration: BoxDecoration(
+                                            color: bank.brandColor.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Icon(bank.icon, color: bank.brandColor, size: 18),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                bank.name,
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF1E293B),
+                                                ),
+                                              ),
+                                              Text(
+                                                bank.subName,
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  color: Color(0xFF64748B),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(
+                                          isBankActive
+                                              ? Icons.radio_button_checked_rounded
+                                              : Icons.radio_button_off_rounded,
+                                          color: isBankActive ? const Color(0xFF01A852) : const Color(0xFF94A3B8),
+                                          size: 18,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ] else ...[
+                            // 3 E-Wallet: DANA, GoPay, OVO
+                            ...List.generate(_eWalletOptions.length, (ewIdx) {
+                              final ew = _eWalletOptions[ewIdx];
+                              final isEwActive = _selectedEWalletIndex == ewIdx;
+
+                              return Padding(
+                                padding: EdgeInsets.only(bottom: ewIdx < _eWalletOptions.length - 1 ? 8 : 0),
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedEWalletIndex = ewIdx;
+                                    });
+                                  },
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                    decoration: BoxDecoration(
+                                      color: isEwActive ? const Color(0xFFECFDF5) : Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: isEwActive ? const Color(0xFF01A852) : const Color(0xFFE2E8F0),
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 32,
+                                          height: 32,
+                                          decoration: BoxDecoration(
+                                            color: ew.brandColor.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Icon(ew.icon, color: ew.brandColor, size: 18),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                ew.name,
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF1E293B),
+                                                ),
+                                              ),
+                                              Text(
+                                                ew.subName,
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  color: Color(0xFF64748B),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(
+                                          isEwActive
+                                              ? Icons.radio_button_checked_rounded
+                                              : Icons.radio_button_off_rounded,
+                                          color: isEwActive ? const Color(0xFF01A852) : const Color(0xFF94A3B8),
+                                          size: 18,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ],
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  ],
+                ],
               ),
             );
           }),
@@ -799,6 +1170,20 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
   }
 
   void _onLanjutkanPesanan() {
+    if (_checkoutItems.isNotEmpty) {
+      final firstItem = _checkoutItems.first;
+      OrderService.instance.addPendingTransferOrder(
+        storeName: firstItem.storeName,
+        productTitle: firstItem.productTitle,
+        productImage: firstItem.productImage,
+        unitPrice: firstItem.unitPrice,
+        quantity: firstItem.quantity,
+        totalPayment: _totalPayment,
+        option: _currentTransferOption,
+        paymentMethod: _selectedPaymentIndex == 0 ? 'qris' : 'transfer',
+      );
+    }
+
     // Jika metode pembayaran yang dipilih adalah QRIS (index 0), arahkan ke PembayaranQrisScreen
     if (_selectedPaymentIndex == 0) {
       Navigator.push(
@@ -806,6 +1191,27 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
         MaterialPageRoute(
           builder: (context) => PembayaranQrisScreen(
             totalPayment: _totalPayment,
+            productTitle: _checkoutItems.isNotEmpty ? _checkoutItems.first.productTitle : null,
+          ),
+        ),
+      );
+      return;
+    }
+
+    // Jika metode pembayaran yang dipilih adalah Transfer (index 2), arahkan ke PembayaranTransferScreen
+    if (_selectedPaymentIndex == 2) {
+      final firstItem = _checkoutItems.first;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => PembayaranTransferScreen(
+            totalPayment: _totalPayment,
+            option: _currentTransferOption,
+            storeName: firstItem.storeName,
+            productTitle: firstItem.productTitle,
+            productImage: firstItem.productImage,
+            unitPrice: firstItem.unitPrice,
+            quantity: firstItem.quantity,
           ),
         ),
       );

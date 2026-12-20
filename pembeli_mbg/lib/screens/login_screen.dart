@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/google_account_sheet.dart';
 
@@ -35,24 +38,55 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleMasuk() {
+  Future<void> _handleMasuk() async {
     _emailFocusNode.unfocus();
     _passwordFocusNode.unfocus();
-    widget.onLoginSuccess?.call();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email dan password wajib diisi.')),
+      );
+      return;
+    }
+    try {
+      await ApiService.login(email: email, password: password);
+      if (!mounted) return;
+      widget.onLoginSuccess?.call();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
   }
 
-  void _showGoogleAccountPicker() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (bottomSheetContext) => GoogleAccountSheet(
-        onSelectAmba: () {
-          Navigator.pop(bottomSheetContext);
-          widget.onLoginSuccess?.call();
-        },
-      ),
-    );
+  Future<void> _showGoogleAccountPicker() async {
+    try {
+      final account = await GoogleSignIn(
+        clientId: kIsWeb ? '533482120790-bd2jhi4hpggim32jbgc7me6uo9tahtmi.apps.googleusercontent.com' : null,
+        scopes: ['email'],
+      ).signIn();
+      if (account == null) return;
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      final accessToken = auth.accessToken;
+      if (idToken == null && accessToken == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal mendapatkan token Google.')),
+        );
+        return;
+      }
+      await ApiService.googleLogin(idToken: idToken, accessToken: accessToken);
+      if (!mounted) return;
+      widget.onLoginSuccess?.call();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Login Google gagal: ${e.toString().replaceFirst('Exception: ', '')}')),
+      );
+    }
   }
 
   @override

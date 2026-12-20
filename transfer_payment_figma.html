@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MBG - Desain UI Metode Pembayaran Transfer (Figma Ready)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: #E2E8F0;
+      padding: 40px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 30px;
+    }
+
+    .figma-header {
+      text-align: center;
+      max-width: 900px;
+      margin-bottom: 10px;
+    }
+
+    .figma-header h1 {
+      font-size: 26px;
+      color: #0F172A;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .figma-header p {
+      font-size: 14px;
+      color: #475569;
+    }
+
+    /* Showcase grid containing 3 screens for Figma auto-import */
+    .figma-canvas {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 36px;
+      width: 100%;
+      max-width: 1300px;
+    }
+
+    .screen-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .screen-tag {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F5132;
+      background-color: #D2F4E2;
+      padding: 6px 14px;
+      border-radius: 20px;
+    }
+
+    /* Mobile Frame 390px (iPhone Standard) */
+    .mobile-frame {
+      width: 390px;
+      background-color: #F7FAF7;
+      border-radius: 36px;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15), 0 0 0 10px #1E293B;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Status bar */
+    .status-bar {
+      height: 44px;
+      padding: 12px 24px 0 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+
+    /* App Bar */
+    .app-bar {
+      height: 52px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #FFFFFF;
+      border-bottom: 1px solid #F1F5F9;
+    }
+
+    .back-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #7FA27E;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 16px;
+      box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+
+    .app-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #1E293B;
+    }
+
+    /* Content Area */
+    .screen-content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    /* Base Card with Figma Drop Shadow */
+    .card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #8ABD8B;
+      margin-bottom: 12px;
+    }
+
+    /* Payment Method Item */
+    .payment-row {
+      display: flex;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background-color: #EBEBEB;
+      box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+      margin-bottom: 10px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .payment-row.active {
+      background-color: #A5DFBF;
+    }
+
+    .payment-icon {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 12px;
+      font-size: 20px;
+    }
+
+    .payment-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #1E293B;
+      flex: 1;
+    }
+
+    /* Transfer Sub-Options Panel */
+    .transfer-panel {
+      background-color: #F8FAFC;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 4px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .category-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .cat-tab {
+      flex: 1;
+      padding: 8px 10px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 8px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    .cat-tab.active {
+      background: #01A852;
+      border-color: #01A852;
+      color: #FFFFFF;
+    }
+
+    /* Sub option items */
+    .sub-option-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #FFFFFF;
+      border: 1.2px solid #E2E8F0;
+      cursor: pointer;
+    }
+
+    .sub-option-item.selected {
+      background: #ECFDF5;
+      border-color: #01A852;
+    }
+
+    .badge-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: white;
+    }
+
+    .badge-bsi { background: #00A39D; }
+    .badge-aceh { background: #00753B; }
+    .badge-bsn { background: #0D47A1; }
+    .badge-dana { background: #118EEA; }
+    .badge-gopay { background: #00AED6; }
+    .badge-ovo { background: #4C3494; }
+
+    .sub-option-info {
+      flex: 1;
+    }
+
+    .sub-option-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1E293B;
+    }
+
+    .sub-option-desc {
+      font-size: 10.5px;
+      color: #64748B;
+    }
+
+    .radio-circle {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #CBD5E1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .radio-circle.checked {
+      border-color: #01A852;
+    }
+
+    .radio-circle.checked::after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #01A852;
+    }
+
+    /* Screen 2: Payment Detail Screen */
+    .countdown-card {
+      background: #FFF7ED;
+      border: 1px solid #FFEDD5;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .timer-icon-wrap {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: rgba(249, 115, 22, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .timer-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #7C2D12;
+    }
+
+    .timer-time {
+      font-size: 17px;
+      font-weight: 800;
+      color: #C2410C;
+      letter-spacing: 0.5px;
+    }
+
+    /* Destination Card */
+    .dest-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .dest-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #F1F5F9;
+    }
+
+    .dest-badge-lg {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: white;
+    }
+
+    .dest-bank-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #1E293B;
+    }
+
+    .dest-bank-sub {
+      font-size: 11.5px;
+      color: #64748B;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: #01A852;
+      background: #ECFDF5;
+      padding: 4px 8px;
+      border-radius: 6px;
+      margin-left: auto;
+    }
+
+    .account-num-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 4px;
+    }
+
+    .account-number {
+      font-size: 20px;
+      font-weight: 800;
+      color: #0F172A;
+      letter-spacing: 0.5px;
+    }
+
+    .copy-btn {
+      padding: 6px 14px;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      color: #01A852;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Total Bayar Card */
+    .total-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .total-amount {
+      font-size: 20px;
+      font-weight: 800;
+      color: #01A852;
+      margin-top: 2px;
+    }
+
+    /* Instructions Accordion */
+    .step-item {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: #334155;
+      line-height: 1.4;
+    }
+
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #E2E8F0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* Fixed Bottom Action Bar */
+    .bottom-bar {
+      background: #FFFFFF;
+      padding: 14px 18px 24px 18px;
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      box-shadow: 0 -3px 8px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 48px;
+      border-radius: 12px;
+      background: #01A852;
+      color: white;
+      font-size: 15px;
+      font-weight: 700;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 4px rgba(0, 0, 0, 0.2);
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      height: 42px;
+      border-radius: 12px;
+      background: transparent;
+      border: 1.5px solid #01A852;
+      color: #01A852;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Screen 3: Selesai */
+    .success-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 30px 16px;
+      background: white;
+      border-radius: 24px;
+      box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .check-icon-large {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: #01A852;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 16px rgba(1, 168, 82, 0.3);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="figma-header">
+    <h1>Metode Pembayaran Transfer & Alur Transaksi MBG</h1>
+    <p>Desain UI Lengkap: Konfirmasi Pesanan (Transfer Bank BSI, Bank Aceh, BSN & E-Wallet DANA, GoPay, OVO), Layar Bayar Transfer, dan Transaksi Selesai.</p>
+  </div>
+
+  <div class="figma-canvas">
+
+    <!-- ==================== SCREEN 1: KONFIRMASI PESANAN (METODE TRANSFER) ==================== -->
+    <div class="screen-wrapper">
+      <span class="screen-tag">Screen 1: Pilihan Metode Transfer</span>
+      <div class="mobile-frame">
+        <!-- Status Bar -->
+        <div class="status-bar">
+          <span>09:41</span>
+          <span>📶 5G 🔋 100%</span>
+        </div>
+
+        <!-- App Bar -->
+        <div class="app-bar">
+          <div class="back-btn">↶</div>
+          <span class="app-title">Konfirmasi Pesanan</span>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <!-- Content -->
+        <div class="screen-content">
+          <!-- Alamat Card -->
+          <div style="background: #9DD7BA; border-radius: 14px; padding: 12px; box-shadow: 0 4px 4px rgba(0,0,0,0.25);">
+            <div style="font-size: 11px; font-weight: 700; color: #0F5132;">Diantar ke alamat</div>
+            <div style="font-size: 13px; font-weight: 800; color: #0F172A; margin-top: 2px;">Amba (0812••••7890)</div>
+            <div style="font-size: 11px; color: #1E293B; margin-top: 2px;">Jl. Cot Tengku Nie, Reuleut Timur, Aceh Utara</div>
+          </div>
+
+          <!-- Toko & Produk Ringkas -->
+          <div class="card" style="padding: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #1E293B;">
+              <span>🏪</span> Toko Daging Mas Rusdi
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 8px; align-items: center;">
+              <div style="width: 50px; height: 42px; background: #F8FAFC; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 20px;">🥩</div>
+              <div style="flex: 1;">
+                <div style="font-size: 12.5px; font-weight: 700; color: #1E293B;">Daging Sapi Wagyu A5 250gr</div>
+                <div style="font-size: 12px; font-weight: 800; color: #01A852;">Rp289.900</div>
+              </div>
+              <div style="font-size: 11px; color: #64748B;">x1</div>
+            </div>
+          </div>
+
+          <!-- Card Metode Pembayaran (Fokus Sesuai Request User) -->
+          <div class="card">
+            <div class="card-title">Metode Pembayaran</div>
+
+            <!-- Opsi 1: QRIS -->
+            <div class="payment-row">
+              <div class="payment-icon">📱</div>
+              <div class="payment-name">QRIS</div>
+            </div>
+
+            <!-- Opsi 2: COD -->
+            <div class="payment-row">
+              <div class="payment-icon">💵</div>
+              <div class="payment-name">Bayar di tempat (COD)</div>
+            </div>
+
+            <!-- Opsi 3: Transfer (Aktif / Terpilih) -->
+            <div class="payment-row active">
+              <div class="payment-icon">🔄</div>
+              <div class="payment-name">Transfer</div>
+              <span style="font-size: 12px; font-weight: 700; color: #0F5132; margin-right: 6px;">(BSI)</span>
+              <span>▲</span>
+            </div>
+
+            <!-- Sub Panel Pilihan Transfer (Bank vs E-Wallet) -->
+            <div class="transfer-panel">
+              <!-- Switcher Kategori -->
+              <div class="category-tabs">
+                <div class="cat-tab active">Transfer Bank (3)</div>
+                <div class="cat-tab">E-Wallet (3)</div>
+              </div>
+
+              <!-- List Bank -->
+              <!-- 1. BSI -->
+              <div class="sub-option-item selected">
+                <div class="badge-icon badge-bsi">BSI</div>
+                <div class="sub-option-info">
+                  <div class="sub-option-title">BSI (Bank Syariah Indonesia)</div>
+                  <div class="sub-option-desc">Dicek Otomatis • Bebas Biaya</div>
+                </div>
+                <div class="radio-circle checked"></div>
+              </div>
+
+              <!-- 2. Bank Aceh -->
+              <div class="sub-option-item">
+                <div class="badge-icon badge-aceh">ACEH</div>
+                <div class="sub-option-info">
+                  <div class="sub-option-title">Bank Aceh Syariah</div>
+                  <div class="sub-option-desc">Dicek Otomatis</div>
+                </div>
+                <div class="radio-circle"></div>
+              </div>
+
+              <!-- 3. BSN -->
+              <div class="sub-option-item">
+                <div class="badge-icon badge-bsn">BSN</div>
+                <div class="sub-option-info">
+                  <div class="sub-option-title">BSN (Bank Syariah)</div>
+                  <div class="sub-option-desc">Dicek Otomatis</div>
+                </div>
+                <div class="radio-circle"></div>
+              </div>
+
+              <!-- Sub Pilihan E-Wallet Preview Info -->
+              <div style="font-size: 11px; color: #64748B; text-align: center; margin-top: 4px;">
+                Tersedia juga E-Wallet: <b>DANA, GoPay, dan OVO</b>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pinned Bottom Bar -->
+        <div class="bottom-bar">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-size: 11.5px; color: #64748B;">Total Pembayaran</div>
+              <div style="font-size: 18px; font-weight: 800; color: #01A852;">Rp294.900</div>
+            </div>
+            <button class="btn-primary" style="width: auto; padding: 0 24px;">Lanjutkan Pesanan</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ==================== SCREEN 2: HALAMAN INSTRUKSI TRANSFER ==================== -->
+    <div class="screen-wrapper">
+      <span class="screen-tag">Screen 2: Halaman Bayar Transfer</span>
+      <div class="mobile-frame">
+        <!-- Status Bar -->
+        <div class="status-bar">
+          <span>09:42</span>
+          <span>📶 5G 🔋 100%</span>
+        </div>
+
+        <!-- App Bar -->
+        <div class="app-bar">
+          <div class="back-btn">↶</div>
+          <span class="app-title">Pembayaran Transfer</span>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <!-- Content -->
+        <div class="screen-content">
+          <!-- 1. Countdown Jatuh Tempo -->
+          <div class="countdown-card">
+            <div class="timer-icon-wrap">⏱️</div>
+            <div style="flex: 1;">
+              <div class="timer-label">Selesaikan Pembayaran Dalam</div>
+              <div class="timer-time">23:59:45</div>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-size: 10.5px; color: #9A3412;">Jatuh Tempo</div>
+              <div style="font-size: 12px; font-weight: 800; color: #7C2D12;">24 Jam</div>
+            </div>
+          </div>
+
+          <!-- 2. Destination Rekening / VA -->
+          <div class="dest-card">
+            <div class="dest-header">
+              <div class="dest-badge-lg badge-bsi">BSI</div>
+              <div>
+                <div class="dest-bank-name">Bank Syariah Indonesia</div>
+                <div class="dest-bank-sub">Transfer Virtual Account MBG</div>
+              </div>
+              <div class="status-pill">Dicek Otomatis</div>
+            </div>
+
+            <div>
+              <div style="font-size: 11.5px; color: #64748B;">Nomor Rekening / Virtual Account</div>
+              <div class="account-num-row">
+                <div class="account-number">7123 4567 8901</div>
+                <button class="copy-btn">📋 Salin</button>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; font-size: 12px; padding-top: 8px; border-top: 1px solid #F8FAFC;">
+              <span style="color: #64748B;">Atas Nama:</span>
+              <span style="font-weight: 700; color: #1E293B;">PT MY BIG GROCERY INDONESIA</span>
+            </div>
+          </div>
+
+          <!-- 3. Total Bayar -->
+          <div class="total-card">
+            <div>
+              <div style="font-size: 12px; color: #64748B;">Total Pembayaran</div>
+              <div class="total-amount">Rp294.900</div>
+            </div>
+            <button class="copy-btn" style="background: #F1F5F9; border-color: #E2E8F0; color: #475569;">Salin Jumlah</button>
+          </div>
+
+          <!-- 4. Petunjuk Pembayaran -->
+          <div class="card">
+            <div style="font-size: 14px; font-weight: 700; color: #1E293B; margin-bottom: 12px;">Petunjuk Pembayaran</div>
+            <div class="category-tabs" style="margin-bottom: 12px;">
+              <div class="cat-tab active" style="font-size: 11px;">M-Banking</div>
+              <div class="cat-tab" style="font-size: 11px;">ATM</div>
+              <div class="cat-tab" style="font-size: 11px;">i-Banking</div>
+            </div>
+            <div class="step-item">
+              <div class="step-num">1</div>
+              <div>Buka aplikasi Mobile Banking (BSI Mobile) di ponsel Anda.</div>
+            </div>
+            <div class="step-item">
+              <div class="step-num">2</div>
+              <div>Pilih menu <b>Transfer</b> &gt; <b>Virtual Account</b>.</div>
+            </div>
+            <div class="step-item">
+              <div class="step-num">3</div>
+              <div>Masukkan nomor VA: <b>712345678901</b> dan nominal tepat.</div>
+            </div>
+            <div class="step-item">
+              <div class="step-num">4</div>
+              <div>Konfirmasi nama penerima lalu klik <b>Saya Sudah Bayar</b> di bawah.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pinned Bottom Bar -->
+        <div class="bottom-bar">
+          <button class="btn-primary">✓ Saya Sudah Bayar</button>
+          <button class="btn-secondary">Cek Status Pembayaran</button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ==================== SCREEN 3: TRANSAKSI BERES / PESANAN SELESAI ==================== -->
+    <div class="screen-wrapper">
+      <span class="screen-tag">Screen 3: Transaksi Selesai</span>
+      <div class="mobile-frame">
+        <!-- Status Bar -->
+        <div class="status-bar">
+          <span>09:43</span>
+          <span>📶 5G 🔋 100%</span>
+        </div>
+
+        <!-- App Bar -->
+        <div class="app-bar">
+          <div class="back-btn">↶</div>
+          <span class="app-title">Pesanan Berhasil</span>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <!-- Content -->
+        <div class="screen-content">
+          <!-- Hero Sukses -->
+          <div class="success-hero">
+            <div class="check-icon-large">✓</div>
+            <div style="font-size: 19px; font-weight: 800; color: #01A852;">Pesanan Berhasil Dibuat!</div>
+            <div style="font-size: 13px; color: #475569; margin-top: 6px; line-height: 1.4;">
+              Pembayaran transfer telah diverifikasi. Pesanan sedang diproses dan dikemas oleh toko.
+            </div>
+          </div>
+
+          <!-- Rincian Pesanan Box -->
+          <div class="card">
+            <div style="font-size: 13.5px; font-weight: 700; color: #1E293B; margin-bottom: 10px;">Status Pesanan</div>
+            <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px;">
+              <span style="color: #64748B;">Nomor Pesanan</span>
+              <span style="font-weight: 700; color: #0F172A;">MBG-20261118-8891</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px;">
+              <span style="color: #64748B;">Metode Pembayaran</span>
+              <span style="font-weight: 700; color: #00A39D;">Transfer Bank (BSI)</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 12px;">
+              <span style="color: #64748B;">Status</span>
+              <span style="font-weight: 800; color: #01A852; background: #ECFDF5; padding: 2px 8px; border-radius: 4px;">Sedang Dikemas</span>
+            </div>
+          </div>
+
+          <!-- Saran Produk Lanjutan -->
+          <div style="font-size: 13.5px; font-weight: 700; color: #1E293B; margin-top: 4px;">Produk Lainnya Untukmu</div>
+          <div style="display: flex; gap: 10px;">
+            <div class="card" style="flex: 1; padding: 10px;">
+              <div style="height: 70px; background: #F1F5F9; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 28px;">🥬</div>
+              <div style="font-size: 11.5px; font-weight: 700; color: #1E293B; margin-top: 6px;">Baby Pak Choi 1 Ikat</div>
+              <div style="font-size: 11px; font-weight: 800; color: #01A852;">Rp7.000</div>
+            </div>
+            <div class="card" style="flex: 1; padding: 10px;">
+              <div style="height: 70px; background: #F1F5F9; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 28px;">🍳</div>
+              <div style="font-size: 11.5px; font-weight: 700; color: #1E293B; margin-top: 6px;">Minyak Bimoli 1L</div>
+              <div style="font-size: 11px; font-weight: 800; color: #01A852;">Rp21.000</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pinned Bottom Bar -->
+        <div class="bottom-bar">
+          <button class="btn-primary">Lihat Status Pesanan</button>
+          <button class="btn-secondary" style="border: none; background: #F1F5F9; color: #475569;">Kembali ke Beranda</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- FRAME 4: RIWAYAT PESANAN (STATUS BELUM BAYAR / PENDING) -->
+    <!-- ========================================== -->
+    <div class="screen-wrapper">
+      <div class="screen-title">
+        <span>04. Riwayat Pesanan (Status: Belum Dibayar)</span>
+        <span class="badge">Pending Timer</span>
+      </div>
+
+      <!-- Phone Mockup Container -->
+      <div class="phone-frame" style="background-color: #9FC89F;">
+        <!-- Status Bar -->
+        <div class="status-bar" style="color: #ffffff;">
+          <span style="font-weight: 600;">09:41</span>
+          <div style="display: flex; gap: 6px; font-size: 12px;">
+            <span>📶</span>
+            <span>⚡</span>
+            <span>100%</span>
+          </div>
+        </div>
+
+        <!-- Order Header: Font Baloo Tammudu 2, White with drop shadow -->
+        <div style="text-align: center; padding: 10px 0 14px 0;">
+          <h2 style="font-size: 44px; font-weight: 800; color: #ffffff; text-shadow: 0 4px 4px rgba(0,0,0,0.25); line-height: 1; letter-spacing: -0.5px;">Order</h2>
+        </div>
+
+        <!-- Filter Tab Bar (Bisa di-scroll) -->
+        <div style="display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 12px 16px; scrollbar-width: none;">
+          <div style="padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.2); white-space: nowrap;">Semua</div>
+          <div style="padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; color: #01A852; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.15); white-space: nowrap;">Belum Bayar</div>
+          <div style="padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.2); white-space: nowrap;">Dikemas</div>
+          <div style="padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.2); white-space: nowrap;">Dikirim</div>
+          <div style="padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.2); white-space: nowrap;">Selesai</div>
+        </div>
+
+        <!-- Separator Line -->
+        <div style="width: 100%; height: 1px; background: rgba(255,255,255,0.35); margin-bottom: 12px;"></div>
+
+        <!-- Content Area: Order Cards List -->
+        <div class="scroll-content" style="padding: 0 16px 20px 16px; display: flex; flex-direction: column; gap: 12px;">
+
+          <!-- Card 1: Pesanan PENDING BELUM BAYAR (Transfer BSI) -->
+          <div class="card" style="border: 1.5px solid #FDBA74; background: #FFFFFF; position: relative;">
+            <!-- Badge Waktu Pending di Atas -->
+            <div style="background: #FFF7ED; border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; border: 1px dashed #FB923C;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 14px;">⏱️</span>
+                <span style="font-size: 11.5px; font-weight: 700; color: #C2410C;">Bayar dalam <span style="font-family: monospace; font-size: 12px; font-weight: 800;">23:59:45</span></span>
+              </div>
+              <span style="font-size: 10.5px; font-weight: 700; color: #EA580C; background: #FFEDD5; padding: 2px 6px; border-radius: 4px;">Transfer Bank</span>
+            </div>
+
+            <!-- Header Toko & Tombol Bayar -->
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 18px;">🏪</span>
+                <span style="font-size: 13.5px; font-weight: 700; color: #0F172A;">Toko Daging Mas Rusdi</span>
+              </div>
+              <button style="border: 1.5px solid #01A852; background: #ffffff; color: #01A852; font-size: 11.5px; font-weight: 700; padding: 3px 12px; border-radius: 6px; cursor: pointer;">Bayar</button>
+            </div>
+
+            <!-- Double Divider Line -->
+            <div style="display: flex; gap: 16px; margin: 10px 0;">
+              <div style="flex: 1; height: 1px; background: #E2E8F0;"></div>
+              <div style="flex: 1; height: 1px; background: #E2E8F0;"></div>
+            </div>
+
+            <!-- Product Row -->
+            <div style="display: flex; gap: 12px;">
+              <div style="width: 75px; height: 75px; border-radius: 8px; background: #F8FAFC; border: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: center; font-size: 32px; flex-shrink: 0;">
+                🥩
+              </div>
+              <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                  <div style="font-size: 13px; font-weight: 700; color: #0F172A; line-height: 1.3;">Daging Sapi Wagyu A5 250gr</div>
+                  <div style="font-size: 11px; color: #64748B; margin-top: 2px;">Metode: BSI Virtual Account</div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 14.5px; font-weight: 800; color: #E0AA54;">Rp289.900</span>
+                    <span style="font-size: 10.5px; font-weight: 700; color: #65A30D; background: #F4F8EB; padding: 1px 6px; border-radius: 4px;">x1</span>
+                  </div>
+                  <button style="border: 1px solid #01A852; background: #ffffff; color: #01A852; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 6px;">Detail</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Double Divider Line -->
+            <div style="display: flex; gap: 16px; margin: 10px 0;">
+              <div style="flex: 1; height: 1px; background: #E2E8F0;"></div>
+              <div style="flex: 1; height: 1px; background: #E2E8F0;"></div>
+            </div>
+
+            <!-- Card Footer: Total & Status "Belum Dibayar" -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 18px;">💳</span>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 700; color: #00A39D;">BSI • 7123 4567 8901</div>
+                  <div style="font-size: 10.5px; color: #94A3B8;">Menunggu konfirmasi pembayaran</div>
+                </div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 11px; font-weight: 600; color: #01A852;">Total harga: Rp289.900</div>
+                <div style="font-size: 12.5px; font-weight: 800; color: #EA580C; margin-top: 2px;">Belum Dibayar</div>
+              </div>
+            </div>
+
+            <!-- Tombol Aksi Cepat "Bayar Sekarang" -->
+            <button class="btn-primary" style="margin-top: 10px; padding: 9px; font-size: 12.5px; background: #01A852; box-shadow: 0 4px 6px rgba(1, 168, 82, 0.25);">Bayar Sekarang</button>
+          </div>
+
+          <!-- Card 2: Pesanan Lain (Status: Sedang Dikemas) -->
+          <div class="card" style="opacity: 0.95;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 18px;">🏪</span>
+                <span style="font-size: 13.5px; font-weight: 700; color: #0F172A;">FreshOasis Market</span>
+              </div>
+              <button style="border: 1.5px solid #01A852; background: #ffffff; color: #01A852; font-size: 11.5px; font-weight: 700; padding: 3px 12px; border-radius: 6px; cursor: pointer;">Lihat</button>
+            </div>
+            <div style="display: flex; gap: 16px; margin: 10px 0;">
+              <div style="flex: 1; height: 1px; background: #E2E8F0;"></div>
+              <div style="flex: 1; height: 1px; background: #E2E8F0;"></div>
+            </div>
+            <div style="display: flex; gap: 12px;">
+              <div style="width: 75px; height: 75px; border-radius: 8px; background: #F8FAFC; border: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: center; font-size: 32px; flex-shrink: 0;">🥬</div>
+              <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                <div style="font-size: 13px; font-weight: 700; color: #0F172A; line-height: 1.3;">Baby Pak Choi 1 Ikat</div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 14.5px; font-weight: 800; color: #E0AA54;">Rp7.000</span>
+                    <span style="font-size: 10.5px; font-weight: 700; color: #65A30D; background: #F4F8EB; padding: 1px 6px; border-radius: 4px;">x2</span>
+                  </div>
+                  <button style="border: 1px solid #01A852; background: #ffffff; color: #01A852; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 6px;">Detail</button>
+                </div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 16px; margin: 10px 0;">
+              <div style="flex: 1; height: 1px; background: #E2E8F0;"></div>
+              <div style="flex: 1; height: 1px; background: #E2E8F0;"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 18px;">📦</span>
+                <div>
+                  <div style="font-size: 11.5px; font-weight: 700; color: #E0AA54;">5–10 min</div>
+                  <div style="font-size: 10.5px; color: #94A3B8;">Sedang Dikemas oleh penjual</div>
+                </div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 11px; font-weight: 600; color: #01A852;">Total harga: Rp14.000</div>
+                <div style="font-size: 12.5px; font-weight: 800; color: #01A852; margin-top: 2px;">Dikemas</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Navigation Bar Sesuai MBG Bottom Nav -->
+        <div style="background: #ffffff; border-radius: 20px 20px 0 0; box-shadow: 0 -4px 10px rgba(0,0,0,0.06); padding: 10px 24px; display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #94A3B8; font-size: 10px;">
+            <span style="font-size: 18px;">🏠</span>
+            <span>Beranda</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #94A3B8; font-size: 10px;">
+            <span style="font-size: 18px;">🏷️</span>
+            <span>Promo</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #94A3B8; font-size: 10px;">
+            <span style="font-size: 18px;">🛒</span>
+            <span>Keranjang</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #01A852; font-weight: 700; font-size: 10px;">
+            <span style="font-size: 18px;">📋</span>
+            <span>Order</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #94A3B8; font-size: 10px;">
+            <span style="font-size: 18px;">💬</span>
+            <span>Chat</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+</body>
+</html>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 
 class NotificationItem {
@@ -8,26 +9,38 @@ class NotificationItem {
   const NotificationItem({required this.title, required this.message});
 }
 
-class NotifikasiScreen extends StatelessWidget {
+class NotifikasiScreen extends StatefulWidget {
   const NotifikasiScreen({super.key});
 
-  static const List<NotificationItem> _notifications = [
-    NotificationItem(
-      title: 'Pesanan Tiba di Tujuan',
-      message:
-          'Pesanan 290926XXXXXBGEI telah diterima oleh Amba. Yuk, buka paketmu, konfirmasi penerimaan, dan beri ulasan untuk penjual!',
-    ),
-    NotificationItem(
-      title: 'Pesanan Tiba di Tujuan',
-      message:
-          'Pesanan 270563XXXXXXYUT telah diterima oleh Amba. Yuk, buka paketmu, konfirmasi penerimaan, dan beri ulasan untuk penjual!',
-    ),
-    NotificationItem(
-      title: 'Pesanan Tiba di Tujuan',
-      message:
-          'Pesanan 270563XXXXXXYUT telah diterima oleh Amba. Yuk, buka paketmu, konfirmasi penerimaan, dan beri ulasan untuk penjual!',
-    ),
-  ];
+  @override
+  State<NotifikasiScreen> createState() => _NotifikasiScreenState();
+}
+
+class _NotifikasiScreenState extends State<NotifikasiScreen> {
+  List<NotificationItem> _notifications = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    try {
+      final raw = await ApiService.getNotifications();
+      if (!mounted) return;
+      setState(() {
+        _notifications = raw
+            .map((n) => NotificationItem(
+                  title: (n['title'] ?? 'Notifikasi').toString(),
+                  message: (n['message'] ?? '').toString(),
+                ))
+            .toList();
+      });
+    } catch (_) {
+      // Tetap kosong jika belum login atau belum ada notifikasi
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/penjual_capsule_header.dart';
 import 'pin_penarikan_screen.dart';
@@ -28,6 +29,29 @@ class _PenarikanDanaScreenState extends State<PenarikanDanaScreen> {
 
   final TextEditingController _nomorCtrl = TextEditingController();
   final TextEditingController _nominalCtrl = TextEditingController();
+
+  int _walletBalance = 0;
+  String _recipientName = 'Pemilik Toko';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWalletAndProfile();
+  }
+
+  Future<void> _loadWalletAndProfile() async {
+    try {
+      final walletRes = await ApiService.getWallet();
+      final meRes = await ApiService.getMe();
+      if (!mounted) return;
+      final w = walletRes['wallet'] as Map<String, dynamic>?;
+      final user = meRes['user'] as Map<String, dynamic>?;
+      setState(() {
+        _walletBalance = (w?['balance'] as num?)?.toInt() ?? 0;
+        _recipientName = (user?['name'] ?? 'Pemilik Toko').toString();
+      });
+    } catch (_) {}
+  }
 
   String _formatRupiah(int number) {
     final str = number.toString();
@@ -77,7 +101,7 @@ class _PenarikanDanaScreenState extends State<PenarikanDanaScreen> {
               children: [
                 _buildConfirmRow('Tujuan', ': ${widget.providerName}'),
                 const SizedBox(height: 18),
-                _buildConfirmRow('Nama Penerima', ': DNXD PXTRX PXDNG'),
+                _buildConfirmRow('Nama Penerima', ': $_recipientName'),
                 const SizedBox(height: 18),
                 _buildConfirmRow(nomorLabel, ': ${_nomorCtrl.text.trim()}'),
                 const SizedBox(height: 18),
@@ -494,7 +518,7 @@ class _PenarikanDanaScreenState extends State<PenarikanDanaScreen> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: 'Rp15.000.000',
+                        text: 'Rp${_formatRupiah(_walletBalance)}',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 48,
                           fontWeight: FontWeight.w900,
