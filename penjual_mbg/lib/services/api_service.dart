@@ -1,13 +1,10 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'fcm_service.dart';
 
 class ApiService {
-  static String get baseUrl => kIsWeb
-      ? 'http://127.0.0.1:8000/api'
-      : 'https://unexterminable-hydropically-roseanna.ngrok-free.dev/api';
+  static const String baseUrl = 'https://mybiggrocery.up.railway.app/api';
   static const String _tokenKey = 'seller_sanctum_token';
 
   static Future<String?> getToken() async {
