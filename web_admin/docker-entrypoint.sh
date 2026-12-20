@@ -9,30 +9,37 @@ if [ -n "$FIREBASE_CREDENTIALS_JSON" ]; then
     printf '%s' "$FIREBASE_CREDENTIALS_JSON" > storage/app/firebase-credentials.json
 fi
 
+# Use fast local file session/cache inside container to avoid extra cross-region DB roundtrips
+export SESSION_DRIVER="${SESSION_DRIVER:-file}"
+export CACHE_STORE="${CACHE_STORE:-file}"
+
 # Create storage symlink
 php artisan storage:link || true
-
-# Cache config/routes/views cleanly
-php artisan config:clear
-php artisan route:clear
-php artisan view:clear
 
 # Run database migrations
 php artisan migrate --force
 
-# Auto-seed once on fresh empty database
-USER_COUNT=$(php -r "
+# Auto-seed products, buyers, and realistic activity if stores/products are empty
+STORE_COUNT=$(php -r "
 require 'vendor/autoload.php';
 \$app = require 'bootstrap/app.php';
 \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-echo \App\Models\User::count();
+echo \App\Models\Store::count();
 " 2>/dev/null || echo "0")
 
-if [ "$USER_COUNT" = "0" ]; then
-    echo "Empty database detected, running initial seeders..."
+if [ "$STORE_COUNT" = "0" ]; then
+    echo "Empty catalog detected, running all seeders..."
     php artisan db:seed --force
+    php artisan db:seed --class=ProductSeeder --force
+    php artisan db:seed --class=BuyerSeeder --force
     php artisan db:seed --class=RealisticActivitySeeder --force
 fi
 
-# Start Laravel server on Railway assigned PORT
-exec php artisan serve --host=0.0.0.0 --port="${PORT:-8080}"
+# Cache config, routes, and Blade views for fast responses
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+
+# Start multi-worker PHP server on Railway assigned PORT
+export PHP_CLI_SERVER_WORKERS=4
+exec php -S 0.0.0.0:"${PORT:-8080}" -t public
