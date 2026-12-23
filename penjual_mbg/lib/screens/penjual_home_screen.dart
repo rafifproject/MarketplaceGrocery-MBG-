@@ -1201,13 +1201,21 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
       final idx = av.indexOf('base64,');
       if (idx != -1) {
         try {
-          return Image.memory(base64Decode(av.substring(idx + 7)), fit: BoxFit.cover);
+          return Image.memory(
+            base64Decode(av.substring(idx + 7)),
+            width: 40,
+            height: 40,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const Icon(Icons.storefront, color: Color(0xFF9CA3AF), size: 22),
+          );
         } catch (_) {}
       }
     }
     if (av != null && (av.startsWith('http://') || av.startsWith('https://'))) {
       return Image.network(
         av,
+        width: 40,
+        height: 40,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => const Icon(Icons.storefront, color: Color(0xFF9CA3AF), size: 22),
       );
@@ -1215,6 +1223,8 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
     if (av != null && av.isNotEmpty) {
       return Image.asset(
         av,
+        width: 40,
+        height: 40,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => const Icon(Icons.storefront, color: Color(0xFF9CA3AF), size: 22),
       );

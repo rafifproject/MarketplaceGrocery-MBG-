@@ -45,11 +45,29 @@ class OrderService {
 
         final storeAction = switch (status) {
           'belum_bayar' => 'Bayar',
+          'dikirim' => 'Diterima',
           'selesai' => 'Nilai',
           _ => null,
         };
 
+        final deadlineRaw = o['auto_complete_deadline']?.toString();
+        String deliveryNoteText = (o['delivery_note'] ?? 'Status: $categoryStatus').toString();
+        if (status == 'dikirim' && deadlineRaw != null && deadlineRaw.isNotEmpty) {
+          final deadlineDt = DateTime.tryParse(deadlineRaw)?.toLocal();
+          if (deadlineDt != null) {
+            final diff = deadlineDt.difference(DateTime.now());
+            if (diff.isNegative) {
+              deliveryNoteText = 'Segera selesai otomatis';
+            } else if (diff.inHours >= 1) {
+              deliveryNoteText = 'Otomatis selesai dlm ${diff.inHours} jam';
+            } else {
+              deliveryNoteText = 'Otomatis selesai dlm ${diff.inMinutes.clamp(1, 59)} mnt';
+            }
+          }
+        }
+
         return OrderItemData(
+          orderId: (o['id'] as num?)?.toInt(),
           storeName: (store['name'] ?? 'Toko').toString(),
           storeAction: storeAction,
           productTitle: (firstItem['product_name'] ?? 'Produk').toString(),
@@ -61,7 +79,7 @@ class OrderService {
               ? 'assets/images/icon_order_motor.png'
               : 'assets/images/icon_order_box.png',
           deliveryTime: (o['delivery_estimate'] ?? '15–30 min').toString(),
-          deliveryNote: (o['delivery_note'] ?? 'Status: $categoryStatus').toString(),
+          deliveryNote: deliveryNoteText,
           totalPrice: 'Rp$totalNum',
           statusText: categoryStatus,
           statusColor: status == 'dibatalkan' ? const Color(0xFFEF4444) : const Color(0xFF01A852),
@@ -71,6 +89,7 @@ class OrderService {
           addressText: addrParts.isNotEmpty ? addrParts.join(' • ') : 'Alamat pengiriman tersimpan',
           createdAt: (o['created_at'] ?? '-').toString(),
           rawStatus: status,
+          autoCompleteDeadline: deadlineRaw,
         );
       }).toList();
 

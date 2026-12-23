@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../widgets/mbg_background.dart';
@@ -25,6 +26,8 @@ import '../services/cart_service.dart';
 import '../services/order_service.dart';
 
 class ProductItem {
+  final int? productId;
+  final int? storeId;
   final String title;
   final String image;
   final String price;
@@ -32,8 +35,13 @@ class ProductItem {
   final String location;
   final String sold;
   final String? badge;
+  final String? storeName;
+  final String? storeImage;
+  final String? description;
 
   const ProductItem({
+    this.productId,
+    this.storeId,
     required this.title,
     required this.image,
     required this.price,
@@ -41,10 +49,14 @@ class ProductItem {
     required this.location,
     required this.sold,
     this.badge,
+    this.storeName,
+    this.storeImage,
+    this.description,
   });
 }
 
 class OrderItemData {
+  final int? orderId;
   final String storeName;
   final String? storeAction;
   final String productTitle;
@@ -65,8 +77,10 @@ class OrderItemData {
   final String? addressText;
   final String? createdAt;
   final String? rawStatus;
+  final String? autoCompleteDeadline;
 
   const OrderItemData({
+    this.orderId,
     required this.storeName,
     this.storeAction,
     required this.productTitle,
@@ -87,6 +101,7 @@ class OrderItemData {
     this.addressText,
     this.createdAt,
     this.rawStatus,
+    this.autoCompleteDeadline,
   });
 }
 
@@ -200,6 +215,8 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
     ),
   ];
 
+  String? _userAvatar;
+
   @override
   void initState() {
     super.initState();
@@ -208,6 +225,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
     CartService.instance.syncFromApi();
     OrderService.instance.syncFromApi();
     AddressService.instance.syncFromApi();
+    _loadUserProfile();
     _loadChatsFromApi();
     _loadProductsFromApi();
     // Smart animation: changes banner with 1000ms transition every 3.5s
@@ -218,6 +236,115 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
         });
       }
     });
+  }
+
+  Future<void> _loadUserProfile() async {
+    try {
+      final data = await ApiService.getMe();
+      final user = data['user'] as Map<String, dynamic>?;
+      final avatar = user?['avatar']?.toString();
+      if (!mounted) return;
+      setState(() {
+        _userAvatar = (avatar != null && avatar.isNotEmpty) ? avatar : null;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _confirmOrderReceived(OrderItemData item) async {
+    if (item.orderId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Konfirmasi Pesanan Diterima',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+        ),
+        content: Text(
+          'Pastikan pesanan dari ${item.storeName} (${item.productTitle.replaceAll('\n', ' ')}) sudah Anda terima dengan baik. Setelah dikonfirmasi, pesanan selesai dan dana diteruskan ke penjual.',
+          style: const TextStyle(fontSize: 13.5, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF01A852),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Ya, Diterima'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ApiService.confirmReceived(item.orderId!);
+      await OrderService.instance.syncFromApi();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFF01A852),
+          content: Text('Pesanan selesai! Terima kasih telah berbelanja.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('Gagal konfirmasi pesanan: ${e.toString().replaceFirst('Exception: ', '')}'),
+        ),
+      );
+    }
+  }
+
+  Widget _buildHeaderAvatar() {
+    final av = _userAvatar;
+    if (av != null && av.isNotEmpty) {
+      if (av.startsWith('data:image')) {
+        try {
+          final idx = av.indexOf('base64,');
+          if (idx != -1) {
+            final bytes = base64Decode(av.substring(idx + 7));
+            return Image.memory(
+              bytes,
+              width: 38,
+              height: 38,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.person,
+                size: 22,
+                color: Color(0xFF9CA3AF),
+              ),
+            );
+          }
+        } catch (_) {}
+      } else if (av.startsWith('http')) {
+        return Image.network(
+          av,
+          width: 38,
+          height: 38,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const Icon(
+            Icons.person,
+            size: 22,
+            color: Color(0xFF9CA3AF),
+          ),
+        );
+      }
+    }
+    return const Icon(
+      Icons.person,
+      size: 22,
+      color: Color(0xFF9CA3AF),
+    );
   }
 
   Future<void> _loadProductsFromApi() async {
@@ -233,7 +360,12 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
             : fullName;
         final priceNum = (p['price'] as num?)?.toInt() ?? 0;
         final soldNum = (p['sold_count'] as num?)?.toInt() ?? 0;
+        final store = (p['store'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+        final apiStoreName = store['name']?.toString().trim();
+        final apiStoreAvatar = store['avatar']?.toString().trim();
         return ProductItem(
+          productId: (p['id'] as num?)?.toInt(),
+          storeId: (store['id'] as num?)?.toInt(),
           title: title,
           image: (p['image'] ?? 'assets/images/daging_wagyu.png').toString(),
           price: 'Rp$priceNum',
@@ -241,6 +373,9 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
           location: (p['location'] ?? 'Blang Pulo').toString(),
           sold: '$soldNum Terjual',
           badge: p['is_terlaris'] == true ? 'Terlaris' : null,
+          storeName: (apiStoreName != null && apiStoreName.isNotEmpty) ? apiStoreName : null,
+          storeImage: (apiStoreAvatar != null && apiStoreAvatar.isNotEmpty) ? apiStoreAvatar : null,
+          description: p['description']?.toString(),
         );
       }).toList();
 
@@ -433,8 +568,8 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
 
           // Amba Profile Avatar (Navigasi ke ProfileScreen)
           GestureDetector(
-            onTap: () {
-              Navigator.push(
+            onTap: () async {
+              await Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (context) => ProfileScreen(
@@ -442,6 +577,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                   ),
                 ),
               );
+              _loadUserProfile();
             },
             child: Container(
               width: 38,
@@ -458,10 +594,8 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                 ],
                 color: const Color(0xFFE5E7EB),
               ),
-              child: const Icon(
-                Icons.person,
-                size: 22,
-                color: Color(0xFF9CA3AF),
+              child: ClipOval(
+                child: _buildHeaderAvatar(),
               ),
             ),
           ),
@@ -789,34 +923,38 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
 
     return GestureDetector(
       onTap: () {
-        final isWagyu = p.title.contains('Wagyu');
-        final isPakChoi = p.title.contains('Pak Choi');
-        final isBimoli = p.title.contains('Bimoli');
-        final isPanci = p.title.contains('Panci');
-        final isDimsum = p.title.contains('Dimsum');
-        final isSalmon = p.title.contains('Salmon');
-        final hasStore = isWagyu || isPakChoi || isBimoli || isPanci || isDimsum || isSalmon;
+        String? storeName = p.storeName;
+        String? storeImage = p.storeImage;
+        bool hasStore = storeName != null && storeName.trim().isNotEmpty;
 
-        String? storeName;
-        String? storeImage;
-        if (isWagyu) {
-          storeName = 'Toko Daging Mas Rusdi';
-          storeImage = 'assets/images/avatar_rusdi.png';
-        } else if (isPakChoi) {
-          storeName = 'FreshOasis Market';
-          storeImage = 'assets/images/avatar_freshoasis.png';
-        } else if (isBimoli) {
-          storeName = 'Warung Sembako Lestari';
-          storeImage = 'assets/images/avatar_lestari.png';
-        } else if (isPanci) {
-          storeName = 'Toserba Pak Zul';
-          storeImage = 'assets/images/avatar_pakzul.png';
-        } else if (isDimsum) {
-          storeName = 'Saji Cepat Frozen';
-          storeImage = 'assets/images/avatar_sajicepat.png';
-        } else if (isSalmon) {
-          storeName = 'Dapur Sejahtera Store';
-          storeImage = 'assets/images/avatar_dapursejahtera.png';
+        if (!hasStore) {
+          final isWagyu = p.title.contains('Wagyu');
+          final isPakChoi = p.title.contains('Pak Choi');
+          final isBimoli = p.title.contains('Bimoli');
+          final isPanci = p.title.contains('Panci');
+          final isDimsum = p.title.contains('Dimsum');
+          final isSalmon = p.title.contains('Salmon');
+          hasStore = isWagyu || isPakChoi || isBimoli || isPanci || isDimsum || isSalmon;
+
+          if (isWagyu) {
+            storeName = 'Toko Daging Mas Rusdi';
+            storeImage = 'assets/images/avatar_rusdi.png';
+          } else if (isPakChoi) {
+            storeName = 'FreshOasis Market';
+            storeImage = 'assets/images/avatar_freshoasis.png';
+          } else if (isBimoli) {
+            storeName = 'Warung Sembako Lestari';
+            storeImage = 'assets/images/avatar_lestari.png';
+          } else if (isPanci) {
+            storeName = 'Toserba Pak Zul';
+            storeImage = 'assets/images/avatar_pakzul.png';
+          } else if (isDimsum) {
+            storeName = 'Saji Cepat Frozen';
+            storeImage = 'assets/images/avatar_sajicepat.png';
+          } else if (isSalmon) {
+            storeName = 'Dapur Sejahtera Store';
+            storeImage = 'assets/images/avatar_dapursejahtera.png';
+          }
         }
 
         Navigator.push(
@@ -829,6 +967,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
               productRating: p.rating,
               productLocation: p.location,
               productSold: p.sold,
+              productDescription: p.description,
               hasStore: hasStore,
               storeName: storeName,
               storeImage: storeImage,
@@ -1350,6 +1489,8 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                           builder: (context) => NilaiPesananScreen(productName: item.productTitle),
                         ),
                       );
+                    } else if (item.storeAction == 'Diterima') {
+                      _confirmOrderReceived(item);
                     } else if (item.storeAction == 'Bayar') {
                       Navigator.push(
                         context,

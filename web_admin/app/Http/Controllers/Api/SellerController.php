@@ -42,6 +42,7 @@ class SellerController extends Controller
     public function dashboard(Request $request): JsonResponse
     {
         $store = $this->getSellerStore($request);
+        Order::autoCompleteExpired(storeId: $store->id);
         $wallet = Wallet::firstOrCreate(['store_id' => $store->id], ['balance' => 0]);
 
         $now = now();
@@ -315,6 +316,7 @@ class SellerController extends Controller
     public function orders(Request $request): JsonResponse
     {
         $store = $this->getSellerStore($request);
+        Order::autoCompleteExpired(storeId: $store->id);
         $query = $store->orders()
             ->with(['items', 'buyer:id,name,phone,avatar'])
             ->latest();
@@ -350,6 +352,9 @@ class SellerController extends Controller
                 'status' => $validated['status'],
                 'delivery_estimate' => $validated['delivery_estimate'] ?? $order->delivery_estimate,
                 'cancellation_reason' => $validated['cancellation_reason'] ?? $order->cancellation_reason,
+                'shipped_at' => $validated['status'] === 'dikirim'
+                    ? ($order->shipped_at ?? now())
+                    : $order->shipped_at,
             ]);
         });
 
@@ -464,6 +469,7 @@ class SellerController extends Controller
     public function wallet(Request $request): JsonResponse
     {
         $store = $this->getSellerStore($request);
+        Order::autoCompleteExpired(storeId: $store->id);
         $wallet = Wallet::firstOrCreate(['store_id' => $store->id], ['balance' => 0]);
 
         return response()->json([

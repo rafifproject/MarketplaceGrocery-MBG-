@@ -51,7 +51,7 @@ class BuyerController extends Controller
 
     public function products(Request $request): JsonResponse
     {
-        $query = Product::with(['store:id,name,is_open', 'category:id,name,slug'])
+        $query = Product::with(['store:id,name,avatar,is_open', 'category:id,name,slug'])
             ->where('is_active', true);
 
         if ($request->filled('category_id')) {
@@ -356,6 +356,8 @@ class BuyerController extends Controller
 
     public function orders(Request $request): JsonResponse
     {
+        Order::autoCompleteExpired(buyerId: $request->user()->id);
+
         $query = $request->user()
             ->orders()
             ->with(['items', 'store:id,name,avatar'])
@@ -370,6 +372,8 @@ class BuyerController extends Controller
 
     public function orderDetail(Request $request, int $id): JsonResponse
     {
+        Order::autoCompleteExpired(buyerId: $request->user()->id);
+
         $order = $request->user()
             ->orders()
             ->with(['items', 'store:id,name,avatar,phone', 'reviews'])
@@ -413,38 +417,13 @@ class BuyerController extends Controller
 
     public function confirmReceived(Request $request, int $id): JsonResponse
     {
-        $order = $request->user()->orders()->with('items', 'store.wallet', 'store.owner')->findOrFail($id);
+        $order = $request->user()->orders()->findOrFail($id);
 
         if ($order->status !== 'dikirim') {
             return response()->json(['message' => 'Pesanan belum berstatus dikirim.'], 422);
         }
 
-        DB::transaction(function () use ($order) {
-            $order->update([
-                'status' => 'selesai',
-                'completed_at' => now(),
-            ]);
-
-            foreach ($order->items as $item) {
-                if ($item->product_id) {
-                    Product::where('id', $item->product_id)->increment('sold_count', $item->quantity);
-                }
-            }
-
-            if ($order->store?->wallet) {
-                $order->store->wallet->increment('balance', $order->total_price);
-            }
-        });
-
-        if ($order->store?->owner) {
-            $this->firebase->notifyUser(
-                $order->store->owner,
-                'completed',
-                'Pesanan Selesai',
-                "Pesanan {$order->order_code} telah diterima pembeli. Saldo Rp ".number_format($order->total_price, 0, ',', '.').' masuk ke dompet.',
-                ['order_id' => $order->id]
-            );
-        }
+        $order->markAsCompleted($this->firebase, false);
 
         return response()->json(['message' => 'Pesanan selesai.', 'order' => $order->fresh()]);
     }

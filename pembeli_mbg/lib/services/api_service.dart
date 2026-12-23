@@ -362,6 +362,15 @@ class ApiService {
     _decodeResponse(res);
   }
 
+  static Future<void> confirmReceived(int orderId) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/buyer/orders/$orderId/confirm-received'),
+      headers: await _headers(),
+      body: jsonEncode({}),
+    );
+    _decodeResponse(res);
+  }
+
   static Future<Map<String, dynamic>> submitReview({
     required String productName,
     required int rating,

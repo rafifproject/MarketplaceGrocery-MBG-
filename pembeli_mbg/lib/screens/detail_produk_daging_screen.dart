@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../widgets/mbg_background.dart';
 import '../services/cart_service.dart';
@@ -48,6 +49,53 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
   late bool _isFollowed;
 
   static const brandThemeGreen = DetailProdukDagingScreen.brandThemeGreen;
+
+  Widget _buildStoreAvatarImage() {
+    final raw = widget.storeImage?.trim();
+    if (raw != null && raw.isNotEmpty) {
+      if (raw.startsWith('data:image')) {
+        final idx = raw.indexOf('base64,');
+        if (idx != -1) {
+          try {
+            return Image.memory(
+              base64Decode(raw.substring(idx + 7)),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.storefront_rounded,
+                color: Color(0xFF12B76A),
+                size: 26,
+              ),
+            );
+          } catch (_) {}
+        }
+      } else if (raw.startsWith('http://') || raw.startsWith('https://')) {
+        return Image.network(
+          raw,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const Icon(
+            Icons.storefront_rounded,
+            color: Color(0xFF12B76A),
+            size: 26,
+          ),
+        );
+      } else if (raw.startsWith('assets/')) {
+        return Image.asset(
+          raw,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const Icon(
+            Icons.storefront_rounded,
+            color: Color(0xFF12B76A),
+            size: 26,
+          ),
+        );
+      }
+    }
+    return const Icon(
+      Icons.storefront_rounded,
+      color: Color(0xFF12B76A),
+      size: 26,
+    );
+  }
 
   String get _resolvedStoreName {
     if (widget.storeName != null && widget.storeName!.trim().isNotEmpty) {
@@ -509,15 +557,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                                   ),
                                   child: _resolvedStoreName.isNotEmpty
                                       ? ClipOval(
-                                          child: Image.asset(
-                                            widget.storeImage ?? StoreData.getStoreByName(_resolvedStoreName).avatar,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (context, error, stackTrace) => const Icon(
-                                              Icons.storefront_rounded,
-                                              color: Color(0xFF12B76A),
-                                              size: 26,
-                                            ),
-                                          ),
+                                          child: _buildStoreAvatarImage(),
                                         )
                                       : const Center(
                                           child: Icon(

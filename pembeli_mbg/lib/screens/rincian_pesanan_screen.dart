@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
+import '../services/order_service.dart';
 import '../widgets/mbg_background.dart';
 import 'pembeli_home_screen.dart';
 
@@ -37,10 +39,97 @@ class RincianPesananScreen extends StatelessWidget {
 
                     // Card 3: No. Pesanan & Waktu
                     _buildCardInfoPesanan(),
+                    if (order?.rawStatus == 'dikirim' && order?.orderId != null) ...[
+                      const SizedBox(height: 18),
+                      _buildConfirmReceivedButton(context),
+                    ],
                   ],
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConfirmReceivedButton(BuildContext context) {
+    bool isLoading = false;
+    return StatefulBuilder(
+      builder: (ctx, setBtnState) => SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: ElevatedButton.icon(
+          onPressed: isLoading
+              ? null
+              : () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      title: const Text(
+                        'Konfirmasi Pesanan Diterima',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+                      ),
+                      content: const Text(
+                        'Pastikan barang sudah Anda terima dengan baik. Setelah dikonfirmasi, status menjadi Selesai dan dana diteruskan ke penjual.',
+                        style: TextStyle(fontSize: 13.5, height: 1.4),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dCtx, false),
+                          child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+                        ),
+                        ElevatedButton(
+                          onPressed: () => Navigator.pop(dCtx, true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF01A852),
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Ya, Diterima'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (ok != true || !ctx.mounted) return;
+                  setBtnState(() => isLoading = true);
+                  try {
+                    await ApiService.confirmReceived(order!.orderId!);
+                    await OrderService.instance.syncFromApi();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        backgroundColor: Color(0xFF01A852),
+                        content: Text('Pesanan selesai! Dana telah diteruskan ke penjual.'),
+                      ),
+                    );
+                    Navigator.pop(context, true);
+                  } catch (e) {
+                    if (ctx.mounted) setBtnState(() => isLoading = false);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: Colors.redAccent,
+                        content: Text('Gagal konfirmasi: ${e.toString().replaceFirst('Exception: ', '')}'),
+                      ),
+                    );
+                  }
+                },
+          icon: isLoading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Icon(Icons.check_circle_outline_rounded),
+          label: Text(
+            isLoading ? 'Memproses...' : 'Pesanan Diterima',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF01A852),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ),
