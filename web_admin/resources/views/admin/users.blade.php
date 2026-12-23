@@ -38,8 +38,12 @@
                         <td class="px-6 py-3.5 font-semibold">{{ $user->name }}</td>
                         <td class="px-6 py-3.5 font-mono text-xs text-[#334155] dark:text-[#CBD5E1]">{{ $user->email }}</td>
                         <td class="px-6 py-3.5 font-mono text-xs text-[#334155] dark:text-[#CBD5E1]">{{ $user->phone ?? '-' }}</td>
-                        <td class="px-6 py-3.5 font-mono text-xs font-semibold text-[#0F382B] dark:text-[#00C2FF]">password</td>
-                        <td class="px-6 py-3.5 font-mono text-xs font-semibold text-[#0F382B] dark:text-[#00C2FF]">{{ $user->transaction_pin ? '666666' : '-' }}</td>
+                        <td class="px-6 py-3.5 font-mono text-xs font-semibold {{ $user->password ? 'text-[#0F382B] dark:text-[#00C2FF]' : 'text-[#94A3B8]' }}">
+                            {{ $user->password ? '•••••• (Aktif)' : 'Belum diatur' }}
+                        </td>
+                        <td class="px-6 py-3.5 font-mono text-xs font-semibold {{ $user->transaction_pin ? 'text-[#0F382B] dark:text-[#00C2FF]' : 'text-[#94A3B8]' }}">
+                            {{ $user->transaction_pin ? '•••••• (Aktif)' : 'Belum diatur' }}
+                        </td>
                         <td class="px-6 py-3.5">
                             <span class="px-3 py-1 text-xs font-semibold rounded-full {{ $user->google_id ? 'bg-[#00C2FF]/15 text-[#0070F3] dark:text-[#00C2FF]' : 'bg-[#F4EFE6] dark:bg-slate-800 text-[#26201B] dark:text-slate-200 border border-[#E2DACD] dark:border-slate-700' }}">
                                 {{ $user->google_id ? 'Google' : 'Email' }}
