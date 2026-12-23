@@ -80,8 +80,17 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
           'Dibatalkan' => 'Pesanan dibatalkan',
           _ => 'Menunggu konfirmasi',
         };
-        final actionRightType = statusCategory == 'Belum diproses' ? 'button_green' : 'text_green';
-        final actionRightText = statusCategory == 'Belum diproses' ? 'Proses' : statusCategory;
+        final actionRightType = switch (statusCategory) {
+          'Belum diproses' => 'button_kemas',
+          'Dikemas' => 'button_serahkan',
+          'Dibatalkan' => 'text_red',
+          _ => 'text_green',
+        };
+        final actionRightText = switch (statusCategory) {
+          'Belum diproses' => 'Kemas Sekarang',
+          'Dikemas' => 'Serahkan ke Kurir',
+          _ => statusCategory,
+        };
         final deliveryIcon = (statusCategory == 'Dikirim' || statusCategory == 'Selesai') ? 'motor' : 'box';
         final inlineAction = statusCategory == 'Dikemas' ? 'Serahkan' : null;
 
@@ -241,21 +250,33 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.pop(ctx);
+                      final oid = (order['orderId'] as num?)?.toInt();
+                      if (oid != null) {
+                        try {
+                          await ApiService.updateOrderStatus(orderId: oid, status: 'dikemas');
+                        } catch (e) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: Colors.redAccent,
+                              content: Text('Gagal update status: ${e.toString().replaceFirst('Exception: ', '')}'),
+                            ),
+                          );
+                          return;
+                        }
+                      }
+                      if (!mounted) return;
                       setState(() {
                         order['statusCategory'] = 'Dikemas';
                         order['statusLeft'] = 'Sedang dikemas';
-                        order['actionRightType'] = 'text_green';
-                        order['actionRightText'] = 'Dikemas';
+                        order['actionRightType'] = 'button_serahkan';
+                        order['actionRightText'] = 'Serahkan ke Kurir';
                         order['deliveryEstimate'] = '5–10 min';
                         order['deliveryIcon'] = 'box';
                         order['inlineAction'] = 'Serahkan';
                       });
-                      final oid = (order['orderId'] as num?)?.toInt();
-                      if (oid != null) {
-                        ApiService.updateOrderStatus(orderId: oid, status: 'dikemas').catchError((_) {});
-                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           backgroundColor: const Color(0xFF00A852),
@@ -390,8 +411,24 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.pop(ctx);
+                      final oid = (order['orderId'] as num?)?.toInt();
+                      if (oid != null) {
+                        try {
+                          await ApiService.updateOrderStatus(orderId: oid, status: 'dikirim');
+                        } catch (e) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: Colors.redAccent,
+                              content: Text('Gagal update status: ${e.toString().replaceFirst('Exception: ', '')}'),
+                            ),
+                          );
+                          return;
+                        }
+                      }
+                      if (!mounted) return;
                       setState(() {
                         order['statusCategory'] = 'Dikirim';
                         order['statusLeft'] = 'Diserahkan ke kurir';
@@ -401,10 +438,6 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
                         order['actionRightText'] = 'Dikirim';
                         order['inlineAction'] = null;
                       });
-                      final oid = (order['orderId'] as num?)?.toInt();
-                      if (oid != null) {
-                        ApiService.updateOrderStatus(orderId: oid, status: 'dikirim').catchError((_) {});
-                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           backgroundColor: const Color(0xFF00A852),
@@ -1196,9 +1229,12 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
                 const SizedBox(width: 8),
 
                 // Action Right
-                if (actionRightType == 'button_kemas')
+                if (actionRightType == 'button_kemas' ||
+                    actionRightType == 'button_serahkan')
                   GestureDetector(
-                    onTap: () => _handleKemasSekarang(order),
+                    onTap: () => actionRightType == 'button_kemas'
+                        ? _handleKemasSekarang(order)
+                        : _handleSerahkan(order),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,

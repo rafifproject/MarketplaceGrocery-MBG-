@@ -46,6 +46,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         scopes: ['email'],
       );
       try {
+        await googleSignIn.disconnect();
+      } catch (_) {}
+      try {
         await googleSignIn.signOut();
       } catch (_) {}
       final account = await googleSignIn.signIn();
