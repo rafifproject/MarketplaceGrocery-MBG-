@@ -8,6 +8,7 @@ import 'informasi_order_screen.dart';
 import 'rincian_pesanan_screen.dart';
 import 'nilai_pesanan_screen.dart';
 import 'pembayaran_transfer_screen.dart';
+import '../services/api_service.dart';
 import '../services/order_service.dart';
 
 class KeranjangScreen extends StatefulWidget {
@@ -1068,12 +1069,12 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               ),
               if (item.storeAction != null) ...[
                 GestureDetector(
-                  onTap: () {
+                  onTap: () async {
                     if (item.storeAction == 'Lihat') {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const InformasiOrderScreen(),
+                          builder: (context) => InformasiOrderScreen(order: item),
                         ),
                       );
                     } else if (item.storeAction == 'Nilai') {
@@ -1083,6 +1084,58 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                           builder: (context) => NilaiPesananScreen(productName: item.productTitle),
                         ),
                       );
+                    } else if (item.storeAction == 'Diterima' && item.orderId != null) {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          title: const Text(
+                            'Konfirmasi Pesanan Diterima',
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+                          ),
+                          content: Text(
+                            'Pastikan pesanan dari ${item.storeName} sudah Anda terima dengan baik. Setelah dikonfirmasi, pesanan selesai dan dana diteruskan ke penjual.',
+                            style: const TextStyle(fontSize: 13.5, height: 1.4),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+                            ),
+                            ElevatedButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF01A852),
+                                foregroundColor: Colors.white,
+                              ),
+                              child: const Text('Ya, Diterima'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true) {
+                        try {
+                          await ApiService.confirmReceived(item.orderId!);
+                          await OrderService.instance.syncFromApi();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                backgroundColor: Color(0xFF01A852),
+                                content: Text('Pesanan selesai! Terima kasih telah berbelanja.'),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                backgroundColor: Colors.redAccent,
+                                content: Text('Gagal konfirmasi: ${e.toString().replaceFirst('Exception: ', '')}'),
+                              ),
+                            );
+                          }
+                        }
+                      }
                     } else if (item.storeAction == 'Bayar') {
                       Navigator.push(
                         context,
@@ -1225,7 +1278,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (context) => const RincianPesananScreen(),
+                                      builder: (context) => RincianPesananScreen(order: item),
                                     ),
                                   );
                                 }
@@ -1269,7 +1322,17 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
             children: [
               if (item.deliveryAsset != null || item.deliveryIcon != null || item.deliveryTime != null)
                 Expanded(
-                  child: Row(
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => InformasiOrderScreen(order: item),
+                        ),
+                      );
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (item.deliveryAsset != null)
@@ -1314,6 +1377,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                         ),
                       ),
                     ],
+                  ),
                   ),
                 ),
               const SizedBox(width: 12),

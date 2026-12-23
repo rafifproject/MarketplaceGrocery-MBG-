@@ -76,6 +76,10 @@ class OrderItemData {
   final String? paymentMethod;
   final String? addressText;
   final String? createdAt;
+  final String? paidAt;
+  final String? shippedAt;
+  final String? completedAt;
+  final String? updatedAt;
   final String? rawStatus;
   final String? autoCompleteDeadline;
 
@@ -100,6 +104,10 @@ class OrderItemData {
     this.paymentMethod,
     this.addressText,
     this.createdAt,
+    this.paidAt,
+    this.shippedAt,
+    this.completedAt,
+    this.updatedAt,
     this.rawStatus,
     this.autoCompleteDeadline,
   });
@@ -917,6 +925,43 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
     );
   }
 
+  Widget _buildProductImage(String rawImage, {BoxFit fit = BoxFit.contain}) {
+    final img = rawImage.trim();
+    if (img.startsWith('data:image')) {
+      final idx = img.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(
+            base64Decode(img.substring(idx + 7)),
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const Center(
+              child: Icon(Icons.shopping_bag_outlined, color: Color(0xFF01A852), size: 32),
+            ),
+          );
+        } catch (_) {}
+      }
+    } else if (img.startsWith('http://') || img.startsWith('https://')) {
+      return Image.network(
+        img,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Center(
+          child: Icon(Icons.shopping_bag_outlined, color: Color(0xFF01A852), size: 32),
+        ),
+      );
+    } else if (img.startsWith('assets/')) {
+      return Image.asset(
+        img,
+        fit: fit,
+        errorBuilder: (_, __, ___) => const Center(
+          child: Icon(Icons.shopping_bag_outlined, color: Color(0xFF01A852), size: 32),
+        ),
+      );
+    }
+    return const Center(
+      child: Icon(Icons.shopping_bag_outlined, color: Color(0xFF01A852), size: 32),
+    );
+  }
+
   // Card Produk dengan Rounded Rectangle & Drop Shadow (x: 0, y: 4, color: hitam 25%)
   Widget _buildProductCard(ProductItem p, double width) {
     const brandGreen = Color(0xFF01A852);
@@ -1002,7 +1047,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                 aspectRatio: 157 / 125,
                 child: Container(
                   color: const Color(0xFFF9F9F9),
-                  child: Image.asset(p.image, fit: BoxFit.contain),
+                  child: _buildProductImage(p.image),
                 ),
               ),
             ),
@@ -1479,7 +1524,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const InformasiOrderScreen(),
+                          builder: (context) => InformasiOrderScreen(order: item),
                         ),
                       );
                     } else if (item.storeAction == 'Nilai') {
@@ -1675,7 +1720,17 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
             children: [
               if (item.deliveryAsset != null || item.deliveryIcon != null || item.deliveryTime != null)
                 Expanded(
-                  child: Row(
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => InformasiOrderScreen(order: item),
+                        ),
+                      );
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (item.deliveryAsset != null)
@@ -1720,6 +1775,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                         ),
                       ),
                     ],
+                  ),
                   ),
                 ),
               const SizedBox(width: 12),

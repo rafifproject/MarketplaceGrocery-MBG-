@@ -28,7 +28,7 @@
                         <td class="px-6 py-3.5 text-[#334155] dark:text-[#CBD5E1]">{{ $store->owner?->name }} <span class="font-mono text-xs text-[#64748B]">({{ $store->owner?->email }})</span></td>
                         <td class="px-6 py-3.5 font-mono text-xs text-[#334155] dark:text-[#CBD5E1]">{{ $store->phone ?? $store->owner?->phone ?? '-' }}</td>
                         <td class="px-6 py-3.5 font-mono text-xs font-semibold text-[#0F382B] dark:text-[#00C2FF]">password</td>
-                        <td class="px-6 py-3.5 font-mono text-xs font-semibold text-[#0F382B] dark:text-[#00C2FF]">{{ $store->owner?->transaction_pin ? '666666' : '-' }}</td>
+                        <td class="px-6 py-3.5 font-mono text-xs font-semibold text-[#0F382B] dark:text-[#00C2FF]">{{ $store->owner?->plain_pin ?: ($store->owner?->transaction_pin ? '•••••• (Aktif)' : '-') }}</td>
                         <td class="px-6 py-3.5 font-mono text-xs font-bold text-[#F59E0B]">★ {{ number_format($store->products_avg_rating ?? 0, 1) }}</td>
                         <td class="px-6 py-3.5">
                             <span class="px-3 py-1 text-xs font-semibold rounded-full {{ $store->owner?->google_id ? 'bg-[#00C2FF]/15 text-[#0070F3] dark:text-[#00C2FF]' : 'bg-[#F4EFE6] dark:bg-slate-800 text-[#26201B] dark:text-slate-200 border border-[#E2DACD] dark:border-slate-700' }}">

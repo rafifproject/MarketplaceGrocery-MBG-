@@ -23,10 +23,11 @@ use Laravel\Sanctum\HasApiTokens;
     'google_id',
     'fcm_token',
     'transaction_pin',
+    'plain_pin',
     'language',
     'is_active',
 ])]
-#[Hidden(['password', 'remember_token', 'transaction_pin'])]
+#[Hidden(['password', 'remember_token', 'transaction_pin', 'plain_pin'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */

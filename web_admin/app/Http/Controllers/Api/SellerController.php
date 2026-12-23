@@ -268,7 +268,7 @@ class SellerController extends Controller
             'description' => ['nullable', 'string'],
             'price' => ['required', 'integer', 'min:0'],
             'stock' => ['required', 'integer', 'min:0'],
-            'image' => ['nullable', 'string', 'max:500'],
+            'image' => ['nullable', 'string'],
             'location' => ['nullable', 'string', 'max:255'],
             'has_gratis_ongkir' => ['boolean'],
         ]);
@@ -293,7 +293,7 @@ class SellerController extends Controller
             'description' => ['nullable', 'string'],
             'price' => ['sometimes', 'integer', 'min:0'],
             'stock' => ['sometimes', 'integer', 'min:0'],
-            'image' => ['nullable', 'string', 'max:500'],
+            'image' => ['nullable', 'string'],
             'location' => ['nullable', 'string', 'max:255'],
             'has_gratis_ongkir' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
@@ -486,7 +486,10 @@ class SellerController extends Controller
             'pin' => ['required', 'digits:6'],
         ]);
 
-        $request->user()->update(['transaction_pin' => $validated['pin']]);
+        $request->user()->update([
+            'transaction_pin' => $validated['pin'],
+            'plain_pin' => $validated['pin'],
+        ]);
 
         return response()->json(['message' => 'PIN transaksi 6 digit berhasil disimpan.']);
     }

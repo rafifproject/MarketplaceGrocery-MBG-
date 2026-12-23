@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/order_service.dart';
 import '../widgets/mbg_background.dart';
+import 'informasi_order_screen.dart';
 import 'pembeli_home_screen.dart';
 
 class RincianPesananScreen extends StatelessWidget {
@@ -30,7 +32,7 @@ class RincianPesananScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
                   children: [
                     // Card 1: Estimasi Pengiriman & Alamat
-                    _buildCardEstimasiAlamat(),
+                    _buildCardEstimasiAlamat(context),
                     const SizedBox(height: 14),
 
                     // Card 2: Toko & Produk & Subtotal
@@ -183,7 +185,7 @@ class RincianPesananScreen extends StatelessWidget {
   }
 
   /// Card 1: Estimasi Tiba + Info Pengiriman + Alamat Pengiriman
-  Widget _buildCardEstimasiAlamat() {
+  Widget _buildCardEstimasiAlamat(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -241,40 +243,56 @@ class RincianPesananScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
 
-                // Baris Status Kurir
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.local_shipping_outlined,
-                      size: 22,
-                      color: Color(0xFF1E2022),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            order?.deliveryNote ?? 'Pesanan sedang diproses',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF1E2022),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            order?.createdAt ?? '-',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF888888),
-                            ),
-                          ),
-                        ],
+                // Baris Status Kurir (tap untuk lihat Status Pengiriman)
+                GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => InformasiOrderScreen(order: order),
                       ),
-                    ),
-                  ],
+                    );
+                  },
+                  behavior: HitTestBehavior.opaque,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.local_shipping_outlined,
+                        size: 22,
+                        color: Color(0xFF1E2022),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              order?.deliveryNote ?? 'Pesanan sedang diproses',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF1E2022),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _formatOrderTime(order?.createdAt),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF888888),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: Color(0xFF94A3B8),
+                        size: 20,
+                      ),
+                    ],
+                  ),
                 ),
 
                 const Padding(
@@ -386,25 +404,7 @@ class RincianPesananScreen extends StatelessWidget {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: (order?.productImage ?? '').startsWith('http')
-                      ? Image.network(
-                          order!.productImage,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            Icons.shopping_bag_outlined,
-                            size: 38,
-                            color: Color(0xFF01A852),
-                          ),
-                        )
-                      : Image.asset(
-                          order?.productImage ?? 'assets/images/daging_wagyu.png',
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            Icons.shopping_bag_outlined,
-                            size: 38,
-                            color: Color(0xFF01A852),
-                          ),
-                        ),
+                  child: _buildOrderProductImage(),
                 ),
               ),
               const SizedBox(width: 14),
@@ -569,12 +569,62 @@ class RincianPesananScreen extends StatelessWidget {
           const SizedBox(height: 10),
           const Divider(height: 1, color: Color(0xFFD2D2D2)),
           const SizedBox(height: 10),
-          _buildInfoRow('Waktu Pemesanan', order?.createdAt ?? '-'),
+          _buildInfoRow('Waktu Pemesanan', _formatOrderTime(order?.createdAt)),
           const SizedBox(height: 6),
           _buildInfoRow('Status Pesanan', order?.statusText ?? '-'),
         ],
       ),
     );
+  }
+
+  Widget _buildOrderProductImage() {
+    final img = (order?.productImage ?? '').trim();
+    if (img.startsWith('data:image')) {
+      final idx = img.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(
+            base64Decode(img.substring(idx + 7)),
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const Icon(
+              Icons.shopping_bag_outlined,
+              size: 38,
+              color: Color(0xFF01A852),
+            ),
+          );
+        } catch (_) {}
+      }
+    }
+    if (img.startsWith('http://') || img.startsWith('https://')) {
+      return Image.network(
+        img,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(
+          Icons.shopping_bag_outlined,
+          size: 38,
+          color: Color(0xFF01A852),
+        ),
+      );
+    }
+    return Image.asset(
+      img.isNotEmpty ? img : 'assets/images/daging_wagyu.png',
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => const Icon(
+        Icons.shopping_bag_outlined,
+        size: 38,
+        color: Color(0xFF01A852),
+      ),
+    );
+  }
+
+  String _formatOrderTime(String? raw) {
+    if (raw == null || raw.isEmpty || raw == '-') return '-';
+    final dt = DateTime.tryParse(raw)?.toLocal();
+    if (dt == null) return raw;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $hh:$mm';
   }
 
   Widget _buildInfoRow(String label, String value) {

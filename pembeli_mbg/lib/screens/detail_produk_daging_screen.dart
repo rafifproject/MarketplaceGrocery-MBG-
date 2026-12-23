@@ -50,6 +50,47 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
 
   static const brandThemeGreen = DetailProdukDagingScreen.brandThemeGreen;
 
+  Widget _buildProductImageWidget({BoxFit fit = BoxFit.cover}) {
+    final raw = (widget.productImage ?? '').trim();
+    Widget fallback() => Container(
+          color: const Color(0xFFF1F5F9),
+          alignment: Alignment.center,
+          child: const Icon(Icons.shopping_bag_outlined, color: brandThemeGreen, size: 48),
+        );
+
+    if (raw.startsWith('data:image')) {
+      final idx = raw.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(
+            base64Decode(raw.substring(idx + 7)),
+            fit: fit,
+            errorBuilder: (_, __, ___) => fallback(),
+          );
+        } catch (_) {}
+      }
+    } else if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return Image.network(
+        raw,
+        fit: fit,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    } else if (raw.startsWith('assets/')) {
+      return Image.asset(
+        raw,
+        fit: fit,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    } else if (raw.isEmpty) {
+      return Image.asset(
+        'assets/images/detail_wagyu.png',
+        fit: fit,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    }
+    return fallback();
+  }
+
   Widget _buildStoreAvatarImage() {
     final raw = widget.storeImage?.trim();
     if (raw != null && raw.isNotEmpty) {
@@ -365,15 +406,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                           borderRadius: BorderRadius.circular(12),
                           child: AspectRatio(
                             aspectRatio: 330 / 240,
-                            child: Image.asset(
-                              widget.productImage ?? 'assets/images/detail_wagyu.png',
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => Container(
-                                color: const Color(0xFFF1F5F9),
-                                alignment: Alignment.center,
-                                child: const Icon(Icons.set_meal, color: brandThemeGreen, size: 48),
-                              ),
-                            ),
+                            child: _buildProductImageWidget(fit: BoxFit.cover),
                           ),
                         ),
                       ),
@@ -973,10 +1006,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(6.5),
-                          child: Image.asset(
-                            widget.productImage ?? 'assets/images/detail_wagyu.png',
-                            fit: BoxFit.cover,
-                          ),
+                          child: _buildProductImageWidget(fit: BoxFit.cover),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1249,10 +1279,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(8.5),
-                          child: Image.asset(
-                            widget.productImage ?? 'assets/images/detail_wagyu.png',
-                            fit: BoxFit.cover,
-                          ),
+                          child: _buildProductImageWidget(fit: BoxFit.cover),
                         ),
                       ),
                       const SizedBox(width: 10),

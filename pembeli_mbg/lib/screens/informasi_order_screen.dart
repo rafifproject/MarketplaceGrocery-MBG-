@@ -1,16 +1,174 @@
 import 'package:flutter/material.dart';
 import '../widgets/mbg_background.dart';
+import 'pembeli_home_screen.dart';
 
-/// Halaman Informasi Order (Tracking Pengiriman)
-/// 100% Identik Screenshot Figma:
-/// - Header pill hijau dengan tombol kembali melengkung: "Informasi Order"
-/// - Estimasi Tiba : 20-30 min + GrabExpress
-/// - Card Timeline Status Pengiriman (Orange dot active & Grey dots)
+class _TrackingStep {
+  final String title;
+  final String date;
+  final bool isActive;
+
+  const _TrackingStep({
+    required this.title,
+    required this.date,
+    required this.isActive,
+  });
+}
+
+/// Halaman Status Pengiriman (Tracking Pengiriman Real-Time)
 class InformasiOrderScreen extends StatelessWidget {
-  const InformasiOrderScreen({super.key});
+  final OrderItemData? order;
+
+  const InformasiOrderScreen({super.key, this.order});
+
+  String _formatDateTime(String? raw) {
+    if (raw == null || raw.isEmpty || raw == '-') return '-';
+    final dt = DateTime.tryParse(raw)?.toLocal();
+    if (dt == null) return raw;
+    const months = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year} $hh:$mm';
+  }
+
+  String _headlineText() {
+    final status = order?.rawStatus ?? 'dikemas';
+    final est = order?.deliveryTime ?? '20–30 min';
+    switch (status) {
+      case 'belum_bayar':
+        return 'Menunggu Pembayaran';
+      case 'belum_diproses':
+        return 'Menunggu Konfirmasi Penjual';
+      case 'dikemas':
+        return 'Estimasi Tiba : $est';
+      case 'dikirim':
+        return 'Pesanan dalam perjalanan ($est)';
+      case 'selesai':
+        return 'Pesanan telah diterima';
+      case 'dibatalkan':
+        return 'Pesanan dibatalkan';
+      default:
+        return 'Estimasi Tiba : $est';
+    }
+  }
+
+  List<_TrackingStep> _buildSteps() {
+    final status = order?.rawStatus ?? 'belum_diproses';
+    final created = _formatDateTime(order?.createdAt);
+    final packed = _formatDateTime(order?.updatedAt ?? order?.paidAt ?? order?.createdAt);
+    final shipped = _formatDateTime(order?.shippedAt ?? order?.updatedAt ?? order?.createdAt);
+    final completed = _formatDateTime(order?.completedAt ?? order?.updatedAt ?? order?.createdAt);
+
+    if (status == 'dibatalkan') {
+      return [
+        _TrackingStep(
+          title: 'Pesanan dibatalkan',
+          date: _formatDateTime(order?.updatedAt ?? order?.createdAt),
+          isActive: true,
+        ),
+        _TrackingStep(
+          title: 'Pesanan dibuat',
+          date: created,
+          isActive: false,
+        ),
+      ];
+    }
+
+    if (status == 'selesai') {
+      return [
+        _TrackingStep(
+          title: 'Pesanan telah diterima pembeli',
+          date: completed,
+          isActive: true,
+        ),
+        _TrackingStep(
+          title: 'Pesanan dalam proses pengantaran',
+          date: shipped,
+          isActive: false,
+        ),
+        _TrackingStep(
+          title: 'Pesanan Telah diserahkan Ke kurir',
+          date: shipped,
+          isActive: false,
+        ),
+        _TrackingStep(
+          title: 'Pengirim telah mengatur pengiriman. Menunggu pesanan diserahkan ke pihak jasa kirim.',
+          date: packed,
+          isActive: false,
+        ),
+        _TrackingStep(
+          title: 'Pesanan dibuat',
+          date: created,
+          isActive: false,
+        ),
+      ];
+    }
+
+    if (status == 'dikirim') {
+      return [
+        _TrackingStep(
+          title: 'Pesanan dalam proses pengantaran',
+          date: shipped,
+          isActive: true,
+        ),
+        _TrackingStep(
+          title: 'Pesanan Telah diserahkan Ke kurir',
+          date: shipped,
+          isActive: false,
+        ),
+        _TrackingStep(
+          title: 'Pengirim telah mengatur pengiriman. Menunggu pesanan diserahkan ke pihak jasa kirim.',
+          date: packed,
+          isActive: false,
+        ),
+        _TrackingStep(
+          title: 'Pesanan dibuat',
+          date: created,
+          isActive: false,
+        ),
+      ];
+    }
+
+    if (status == 'dikemas') {
+      return [
+        _TrackingStep(
+          title: 'Pengirim telah mengatur pengiriman. Menunggu pesanan diserahkan ke pihak jasa kirim.',
+          date: packed,
+          isActive: true,
+        ),
+        _TrackingStep(
+          title: 'Pesanan dibuat',
+          date: created,
+          isActive: false,
+        ),
+      ];
+    }
+
+    // belum_bayar / belum_diproses: mulai dari Pesanan dibuat
+    return [
+      _TrackingStep(
+        title: 'Pesanan dibuat',
+        date: created,
+        isActive: true,
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
+    final steps = _buildSteps();
     return Scaffold(
       backgroundColor: Colors.white,
       body: MbgBackground(
@@ -21,7 +179,7 @@ class InformasiOrderScreen extends StatelessWidget {
             children: [
               const SizedBox(height: 12),
               // Floating Green Header Pill
-              _buildHeaderPill(context, 'Informasi Order'),
+              _buildHeaderPill(context, 'Status Pengiriman'),
               const SizedBox(height: 24),
 
               // Estimasi Tiba & GrabExpress
@@ -29,25 +187,25 @@ class InformasiOrderScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
+                  children: [
                     Text(
-                      'Estimasi Tiba : 20–30 min',
-                      style: TextStyle(
+                      _headlineText(),
+                      style: const TextStyle(
                         fontSize: 16.5,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF1E2022),
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'GrabExpress',
-                      style: TextStyle(
+                      order?.orderCode != null ? 'GrabExpress • ${order!.orderCode}' : 'GrabExpress',
+                      style: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFF475569),
                       ),
                     ),
-                    SizedBox(height: 14),
-                    Divider(height: 1, color: Color(0xFFCBD5E1)),
+                    const SizedBox(height: 14),
+                    const Divider(height: 1, color: Color(0xFFCBD5E1)),
                   ],
                 ),
               ),
@@ -55,51 +213,38 @@ class InformasiOrderScreen extends StatelessWidget {
               const SizedBox(height: 18),
 
               // Tracking Card (Timeline)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color.fromRGBO(0, 0, 0, 0.08),
-                        blurRadius: 14,
-                        offset: Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      // Step 1: Pesanan telah diserahkan ke kurir (Active - Orange Dot)
-                      _buildTimelineStep(
-                        isFirst: true,
-                        isActive: true,
-                        title: 'Pesanan Telah diserahkan Ke kurir',
-                        date: '28 September 2026',
-                        showConnectingLine: true,
-                      ),
-
-                      // Step 2: Pengirim telah mengatur pengiriman (Inactive - Grey Dot)
-                      _buildTimelineStep(
-                        isActive: false,
-                        title:
-                            'Pengirim telah mengatur pengiriman. Menunggu pesanan diserahkan ke pihak jasa kirim.',
-                        date: '28 September 2026',
-                        showConnectingLine: true,
-                      ),
-
-                      // Step 3: Pesanan dibuat (Inactive - Grey Dot)
-                      _buildTimelineStep(
-                        isLast: true,
-                        isActive: false,
-                        title: 'Pesanan dibuat',
-                        date: '28 September 2026',
-                        showConnectingLine: false,
-                      ),
-                    ],
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color.fromRGBO(0, 0, 0, 0.08),
+                          blurRadius: 14,
+                          offset: Offset(0, 5),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: List.generate(steps.length, (index) {
+                        final step = steps[index];
+                        final isLast = index == steps.length - 1;
+                        return _buildTimelineStep(
+                          isFirst: index == 0,
+                          isLast: isLast,
+                          isActive: step.isActive,
+                          title: step.title,
+                          date: step.date,
+                          showConnectingLine: !isLast,
+                        );
+                      }),
+                    ),
                   ),
                 ),
               ),

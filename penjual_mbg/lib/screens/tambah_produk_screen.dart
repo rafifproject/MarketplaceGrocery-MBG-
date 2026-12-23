@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -67,9 +68,9 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     try {
       final XFile? picked = await _picker.pickImage(
         source: source,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
+        maxWidth: 720,
+        maxHeight: 720,
+        imageQuality: 70,
       );
       if (picked != null) {
         setState(() {
@@ -320,11 +321,17 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
       titleLine2 = words.skip(2).join(' ');
     }
 
+    String imagePayload = _assetImagePath ?? 'assets/images/product_wagyu_pack.png';
+    if (_assetImagePath == null && _imageFile != null && _imageFile!.existsSync()) {
+      final bytes = _imageFile!.readAsBytesSync();
+      imagePayload = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    }
+
     final newProduct = <String, dynamic>{
       'titleLine1': titleLine1,
       'titleLine2': titleLine2,
       'titleLine3': null,
-      'image': _assetImagePath ?? (_imageFile?.path ?? 'assets/images/product_wagyu_pack.png'),
+      'image': imagePayload,
       'imageFile': _imageFile,
       'price': formattedPrice,
       'priceNumber': priceNumber,

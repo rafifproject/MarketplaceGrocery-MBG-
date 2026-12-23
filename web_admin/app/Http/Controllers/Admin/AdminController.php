@@ -123,7 +123,7 @@ class AdminController extends Controller
 
     public function stores(): View
     {
-        $stores = Store::with('owner:id,name,email,phone,transaction_pin,google_id')
+        $stores = Store::with('owner:id,name,email,phone,transaction_pin,plain_pin,google_id')
             ->withAvg('products', 'rating')
             ->withCount('products')
             ->latest()

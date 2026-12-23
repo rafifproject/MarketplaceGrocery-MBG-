@@ -45,6 +45,7 @@ class OrderService {
 
         final storeAction = switch (status) {
           'belum_bayar' => 'Bayar',
+          'belum_diproses' || 'dikemas' => 'Lihat',
           'dikirim' => 'Diterima',
           'selesai' => 'Nilai',
           _ => null,
@@ -88,6 +89,10 @@ class OrderService {
           paymentMethod: (o['payment_method'] ?? '-').toString().toUpperCase(),
           addressText: addrParts.isNotEmpty ? addrParts.join(' • ') : 'Alamat pengiriman tersimpan',
           createdAt: (o['created_at'] ?? '-').toString(),
+          paidAt: o['paid_at']?.toString(),
+          shippedAt: o['shipped_at']?.toString(),
+          completedAt: o['completed_at']?.toString(),
+          updatedAt: o['updated_at']?.toString(),
           rawStatus: status,
           autoCompleteDeadline: deadlineRaw,
         );

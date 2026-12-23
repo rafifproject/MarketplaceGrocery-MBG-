@@ -196,6 +196,10 @@ class AuthController extends Controller
             'avatar' => ['nullable', 'string', 'max:1048576'],
         ]);
 
+        if (! empty($validated['transaction_pin'])) {
+            $validated['plain_pin'] = $validated['transaction_pin'];
+        }
+
         $user->update($validated);
 
         if (array_key_exists('avatar', $validated) && $user->role === 'penjual' && $user->store) {

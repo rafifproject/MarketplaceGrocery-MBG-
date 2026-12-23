@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
@@ -532,7 +533,7 @@ class _PenjualProdukMenuScreenState extends State<PenjualProdukMenuScreen> {
     }
   }
 
-  /// Helper untuk menampilkan gambar produk baik dari File maupun Asset
+  /// Helper untuk menampilkan gambar produk baik dari File, Base64, URL, maupun Asset
   Widget _buildProductImage(Map<String, dynamic> item, {BoxFit fit = BoxFit.cover}) {
     final imgFile = item['imageFile'];
     if (imgFile is File) {
@@ -544,9 +545,30 @@ class _PenjualProdukMenuScreenState extends State<PenjualProdukMenuScreen> {
         ),
       );
     }
-    final imgPath = item['image'] as String?;
+    final imgPath = (item['image'] as String?)?.trim();
     if (imgPath != null && imgPath.isNotEmpty) {
-      if (imgPath.startsWith('assets/')) {
+      if (imgPath.startsWith('data:image')) {
+        final idx = imgPath.indexOf('base64,');
+        if (idx != -1) {
+          try {
+            return Image.memory(
+              base64Decode(imgPath.substring(idx + 7)),
+              fit: fit,
+              errorBuilder: (_, __, ___) => const Center(
+                child: Icon(Icons.fastfood, color: Colors.grey, size: 36),
+              ),
+            );
+          } catch (_) {}
+        }
+      } else if (imgPath.startsWith('http://') || imgPath.startsWith('https://')) {
+        return Image.network(
+          imgPath,
+          fit: fit,
+          errorBuilder: (_, __, ___) => const Center(
+            child: Icon(Icons.fastfood, color: Colors.grey, size: 36),
+          ),
+        );
+      } else if (imgPath.startsWith('assets/')) {
         return Image.asset(
           imgPath,
           fit: fit,
