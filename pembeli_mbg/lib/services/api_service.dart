@@ -142,6 +142,7 @@ class ApiService {
     String? username,
     String? phone,
     String? transactionPin,
+    String? avatar,
   }) async {
     final res = await http.put(
       Uri.parse('$baseUrl/auth/profile'),
@@ -151,6 +152,7 @@ class ApiService {
         if (username != null) 'username': username,
         if (phone != null) 'phone': phone,
         if (transactionPin != null) 'transaction_pin': transactionPin,
+        if (avatar != null) 'avatar': avatar,
       }),
     );
     return _decodeResponse(res);

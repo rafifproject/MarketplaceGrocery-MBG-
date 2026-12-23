@@ -153,6 +153,27 @@ class ApiService {
     return _decodeResponse(res);
   }
 
+  static Future<Map<String, dynamic>> updateProfile({
+    String? name,
+    String? username,
+    String? phone,
+    String? transactionPin,
+    String? avatar,
+  }) async {
+    final res = await http.put(
+      Uri.parse('$baseUrl/auth/profile'),
+      headers: await _headers(),
+      body: jsonEncode({
+        if (name != null) 'name': name,
+        if (username != null) 'username': username,
+        if (phone != null) 'phone': phone,
+        if (transactionPin != null) 'transaction_pin': transactionPin,
+        if (avatar != null) 'avatar': avatar,
+      }),
+    );
+    return _decodeResponse(res);
+  }
+
   // --- Dashboard & Toko ---
   static Future<Map<String, dynamic>> getDashboard() async {
     final res = await http.get(

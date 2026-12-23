@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../services/api_service.dart';
 import '../services/language_service.dart';
 import '../widgets/mbg_background.dart';
@@ -26,6 +28,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _noTelepon = 'Atur Sekarang';
   String _email = '-';
   String _jenisKelamin = 'Atur Sekarang';
+  String? _avatar;
+  bool _isUploadingAvatar = false;
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
@@ -45,10 +50,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final phone = (user['phone'] ?? '').toString();
         _noTelepon = phone.isNotEmpty ? phone : 'Atur Sekarang';
         _email = (user['email'] ?? '-').toString();
+        final av = (user['avatar'] ?? '').toString();
+        _avatar = av.isNotEmpty ? av : null;
       });
     } catch (_) {
       // Abaikan jika belum login
     }
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    if (_isUploadingAvatar) return;
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 320,
+        maxHeight: 320,
+        imageQuality: 75,
+      );
+      if (picked == null) return;
+      setState(() => _isUploadingAvatar = true);
+      final bytes = await picked.readAsBytes();
+      final dataUri = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      await ApiService.updateProfile(avatar: dataUri);
+      if (!mounted) return;
+      setState(() {
+        _avatar = dataUri;
+        _isUploadingAvatar = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto profil berhasil disimpan!'),
+          backgroundColor: Color(0xFF00AA5B),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingAvatar = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengubah foto profil: $e')),
+      );
+    }
+  }
+
+  Widget _buildAvatarImage() {
+    if (_isUploadingAvatar) {
+      return const Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF00B359)),
+        ),
+      );
+    }
+    final av = _avatar;
+    if (av != null && av.startsWith('data:image')) {
+      final idx = av.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(base64Decode(av.substring(idx + 7)), fit: BoxFit.cover);
+        } catch (_) {}
+      }
+    }
+    if (av != null && (av.startsWith('http://') || av.startsWith('https://'))) {
+      return Image.network(
+        av,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 40, color: Color(0xFF9CA3AF)),
+      );
+    }
+    return const Icon(Icons.person, size: 40, color: Color(0xFF9CA3AF));
   }
 
   void _showPin6BoxSheet() {
@@ -513,57 +583,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           // Amba Profile Avatar with Edit Badge
           Center(
-            child: Stack(
-              children: [
-                Container(
-                  width: 86,
-                  height: 86,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFE5E7EB),
-                    border: Border.all(color: Colors.white, width: 2.2),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color.fromRGBO(0, 0, 0, 0.2),
-                        blurRadius: 6,
-                        offset: Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.person,
-                    size: 40,
-                    color: Color(0xFF9CA3AF),
-                  ),
-                ),
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    width: 25,
-                    height: 25,
+            child: GestureDetector(
+              onTap: _pickAndUploadAvatar,
+              child: Stack(
+                children: [
+                  Container(
+                    width: 86,
+                    height: 86,
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.rectangle,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFF00B359), width: 1.3),
+                      shape: BoxShape.circle,
+                      color: const Color(0xFFE5E7EB),
+                      border: Border.all(color: Colors.white, width: 2.2),
                       boxShadow: const [
                         BoxShadow(
-                          color: Color.fromRGBO(0, 0, 0, 0.15),
-                          blurRadius: 3,
-                          offset: Offset(0, 1),
+                          color: Color.fromRGBO(0, 0, 0, 0.2),
+                          blurRadius: 6,
+                          offset: Offset(0, 3),
                         ),
                       ],
                     ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.edit_outlined,
-                      size: 14.5,
-                      color: Color(0xFF00B359),
+                    child: ClipOval(child: _buildAvatarImage()),
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 25,
+                      height: 25,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.rectangle,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFF00B359), width: 1.3),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color.fromRGBO(0, 0, 0, 0.15),
+                            blurRadius: 3,
+                            offset: Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.edit_outlined,
+                        size: 14.5,
+                        color: Color(0xFF00B359),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
 

@@ -63,10 +63,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _showGoogleAccountPicker() async {
     try {
-      final account = await GoogleSignIn(
+      final googleSignIn = GoogleSignIn(
         clientId: kIsWeb ? '533482120790-bd2jhi4hpggim32jbgc7me6uo9tahtmi.apps.googleusercontent.com' : null,
         scopes: ['email'],
-      ).signIn();
+      );
+      try {
+        await googleSignIn.signOut();
+      } catch (_) {}
+      final account = await googleSignIn.signIn();
       if (account == null) return;
       final auth = await account.authentication;
       final idToken = auth.idToken;

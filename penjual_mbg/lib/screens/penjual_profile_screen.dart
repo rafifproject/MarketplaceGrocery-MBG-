@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/api_service.dart';
@@ -40,8 +40,8 @@ class _PenjualProfileScreenState extends State<PenjualProfileScreen> {
 
   String _currentLanguage = 'Bahasa Indonesia';
 
-  File? _avatarFile;
   String? _storeAvatar;
+  bool _isUploadingAvatar = false;
 
   @override
   void initState() {
@@ -52,47 +52,101 @@ class _PenjualProfileScreenState extends State<PenjualProfileScreen> {
   Future<void> _loadStoreAvatar() async {
     try {
       final me = await ApiService.getMe();
-      final store = me['user']?['store'] as Map<String, dynamic>?;
-      final avatar = ApiService.resolveStoreAvatar(store?['name']?.toString());
+      final user = me['user'] as Map<String, dynamic>?;
+      final store = user?['store'] as Map<String, dynamic>?;
+      final dbAvatar = (store?['avatar'] ?? user?['avatar'] ?? '').toString();
+      final avatar = dbAvatar.isNotEmpty
+          ? dbAvatar
+          : ApiService.resolveStoreAvatar(store?['name']?.toString());
       if (mounted) {
         setState(() => _storeAvatar = avatar);
       }
     } catch (_) {}
   }
+
   final ImagePicker _picker = ImagePicker();
 
   Future<void> _pickAvatar() async {
+    if (_isUploadingAvatar) return;
     try {
       final XFile? picked = await _picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 512,
-        maxHeight: 512,
-        imageQuality: 85,
+        maxWidth: 320,
+        maxHeight: 320,
+        imageQuality: 75,
       );
       if (picked != null) {
+        setState(() => _isUploadingAvatar = true);
+        final bytes = await picked.readAsBytes();
+        final dataUri = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        await ApiService.updateProfile(avatar: dataUri);
+        if (!mounted) return;
         setState(() {
-          _avatarFile = File(picked.path);
+          _storeAvatar = dataUri;
+          _isUploadingAvatar = false;
         });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Foto profil berhasil diperbarui!'),
-              backgroundColor: Color(0xFF00AA5B),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Foto profil berhasil disimpan ke database!'),
+            backgroundColor: Color(0xFF00AA5B),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _isUploadingAvatar = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal memilih foto: $e'),
+            content: Text('Gagal mengubah foto: $e'),
             backgroundColor: Colors.redAccent,
           ),
         );
       }
     }
+  }
+
+  Widget _buildStoreAvatarWidget() {
+    if (_isUploadingAvatar) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF00AA5B)),
+      );
+    }
+    final av = _storeAvatar;
+    if (av != null && av.startsWith('data:image')) {
+      final idx = av.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(base64Decode(av.substring(idx + 7)), fit: BoxFit.cover);
+        } catch (_) {}
+      }
+    }
+    if (av != null && (av.startsWith('http://') || av.startsWith('https://'))) {
+      return Image.network(
+        av,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _defaultStoreAvatarIcon(),
+      );
+    }
+    if (av != null && av.isNotEmpty) {
+      return Image.asset(
+        av,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _defaultStoreAvatarIcon(),
+      );
+    }
+    return _defaultStoreAvatarIcon();
+  }
+
+  Widget _defaultStoreAvatarIcon() {
+    return Container(
+      color: const Color(0xFFE5E7EB),
+      child: const Icon(
+        Icons.storefront,
+        size: 46,
+        color: Color(0xFF9CA3AF),
+      ),
+    );
   }
 
   Future<void> _showInformasiUtamaToko() async {
@@ -339,18 +393,7 @@ class _PenjualProfileScreenState extends State<PenjualProfileScreen> {
                                   ],
                                 ),
                                 clipBehavior: Clip.antiAlias,
-                                child: _avatarFile != null
-                                    ? Image.file(_avatarFile!, fit: BoxFit.cover)
-                                    : (_storeAvatar != null
-                                        ? Image.asset(_storeAvatar!, fit: BoxFit.cover)
-                                        : Container(
-                                            color: const Color(0xFFE5E7EB),
-                                            child: const Icon(
-                                              Icons.storefront,
-                                              size: 46,
-                                              color: Color(0xFF9CA3AF),
-                                            ),
-                                          )),
+                                child: _buildStoreAvatarWidget(),
                               ),
                             ),
 

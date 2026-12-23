@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
@@ -95,8 +96,12 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
   Future<void> _loadStoreProfile() async {
     try {
       final me = await ApiService.getMe();
-      final store = me['user']?['store'] as Map<String, dynamic>?;
-      final avatar = ApiService.resolveStoreAvatar(store?['name']?.toString());
+      final user = me['user'] as Map<String, dynamic>?;
+      final store = user?['store'] as Map<String, dynamic>?;
+      final dbAvatar = (store?['avatar'] ?? user?['avatar'] ?? '').toString();
+      final avatar = dbAvatar.isNotEmpty
+          ? dbAvatar
+          : ApiService.resolveStoreAvatar(store?['name']?.toString());
       if (mounted) {
         setState(() => _storeAvatar = avatar);
       }
@@ -243,26 +248,18 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
                 child: Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    boxShadow: const [
+                    boxShadow: [
                       BoxShadow(
                         color: Color.fromRGBO(0, 0, 0, 0.15),
                         blurRadius: 4,
                         offset: Offset(0, 2),
                       ),
                     ],
-                    color: const Color(0xFFE5E7EB),
-                    image: _storeAvatar != null
-                        ? DecorationImage(
-                            image: AssetImage(_storeAvatar!),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
+                    color: Color(0xFFE5E7EB),
                   ),
-                  child: _storeAvatar == null
-                      ? const Icon(Icons.storefront, color: Color(0xFF9CA3AF), size: 22)
-                      : null,
+                  child: ClipOval(child: _buildHeaderAvatar()),
                 ),
               ),
             ],
@@ -1196,9 +1193,36 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
   }
 
 
+  Widget _buildHeaderAvatar() {
+    final av = _storeAvatar;
+    if (av != null && av.startsWith('data:image')) {
+      final idx = av.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(base64Decode(av.substring(idx + 7)), fit: BoxFit.cover);
+        } catch (_) {}
+      }
+    }
+    if (av != null && (av.startsWith('http://') || av.startsWith('https://'))) {
+      return Image.network(
+        av,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(Icons.storefront, color: Color(0xFF9CA3AF), size: 22),
+      );
+    }
+    if (av != null && av.isNotEmpty) {
+      return Image.asset(
+        av,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(Icons.storefront, color: Color(0xFF9CA3AF), size: 22),
+      );
+    }
+    return const Icon(Icons.storefront, color: Color(0xFF9CA3AF), size: 22);
+  }
+
   /// Navigasi ke Halaman Profil Penjual
-  void _navigateToProfile() {
-    Navigator.push(
+  Future<void> _navigateToProfile() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => PenjualProfileScreen(
@@ -1206,6 +1230,7 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
         ),
       ),
     );
+    _loadStoreProfile();
   }
 
 

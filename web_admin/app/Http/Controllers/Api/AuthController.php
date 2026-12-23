@@ -193,10 +193,14 @@ class AuthController extends Controller
             'phone' => ['nullable', 'string', 'max:25'],
             'transaction_pin' => ['nullable', 'digits:6'],
             'language' => ['sometimes', Rule::in(['id', 'en'])],
-            'avatar' => ['nullable', 'string', 'max:500'],
+            'avatar' => ['nullable', 'string', 'max:1048576'],
         ]);
 
         $user->update($validated);
+
+        if (array_key_exists('avatar', $validated) && $user->role === 'penjual' && $user->store) {
+            $user->store->update(['avatar' => $validated['avatar']]);
+        }
 
         return response()->json([
             'message' => 'Profil berhasil diperbarui.',
