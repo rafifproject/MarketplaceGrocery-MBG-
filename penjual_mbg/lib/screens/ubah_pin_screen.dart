@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/penjual_capsule_header.dart';
 
@@ -22,6 +23,7 @@ class _UbahPinScreenState extends State<UbahPinScreen> {
   String _pinLama = '';
   String _pinBaru = '';
   String _pinKonfirmasi = '';
+  bool _isLoading = false;
 
   String get _currentPin {
     if (_step == 0) return _pinLama;
@@ -58,20 +60,54 @@ class _UbahPinScreenState extends State<UbahPinScreen> {
     });
   }
 
-  void _submit() {
-    if (_currentPin.length != 6) return;
+  Future<void> _submit() async {
+    if (_currentPin.length != 6 || _isLoading) return;
     if (_step == 0) {
-      // Verifikasi PIN lama (simulasi selalu benar)
-      setState(() {
-        _step = 1;
-      });
+      setState(() => _isLoading = true);
+      try {
+        await ApiService.verifyPin(_pinLama);
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+          _step = 1;
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+          _pinLama = '';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.redAccent,
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
     } else if (_step == 1) {
       setState(() {
         _step = 2;
       });
     } else {
-      // Step 2: konfirmasi
+      // Step 2: konfirmasi & simpan PIN baru ke database
       if (_pinBaru == _pinKonfirmasi) {
+        setState(() => _isLoading = true);
+        try {
+          await ApiService.updateProfile(transactionPin: _pinBaru);
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+        } catch (e) {
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: Colors.redAccent,
+              content: Text(e.toString().replaceFirst('Exception: ', '')),
+            ),
+          );
+          return;
+        }
+        if (!mounted) return;
         // Tampilkan popup "Berhasil Menyimpan PIN Transaksi"
         showDialog(
           context: context,

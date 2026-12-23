@@ -60,6 +60,11 @@ class OrderItemData {
   final String statusText;
   final Color statusColor;
   final String categoryStatus;
+  final String? orderCode;
+  final String? paymentMethod;
+  final String? addressText;
+  final String? createdAt;
+  final String? rawStatus;
 
   const OrderItemData({
     required this.storeName,
@@ -77,6 +82,11 @@ class OrderItemData {
     required this.statusText,
     required this.statusColor,
     required this.categoryStatus,
+    this.orderCode,
+    this.paymentMethod,
+    this.addressText,
+    this.createdAt,
+    this.rawStatus,
   });
 }
 
@@ -1480,7 +1490,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (context) => const RincianPesananScreen(),
+                                      builder: (context) => RincianPesananScreen(order: item),
                                     ),
                                   );
                                 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/penjual_capsule_header.dart';
 import 'bukti_penarikan_screen.dart';
@@ -32,8 +33,10 @@ class _PinPenarikanScreenState extends State<PinPenarikanScreen> {
   ];
 
   String _pin = '';
+  bool _isVerifying = false;
 
   void _onKeyPress(String val) {
+    if (_isVerifying) return;
     if (_pin.length < 6) {
       setState(() {
         _pin += val;
@@ -42,6 +45,7 @@ class _PinPenarikanScreenState extends State<PinPenarikanScreen> {
   }
 
   void _onBackspace() {
+    if (_isVerifying) return;
     if (_pin.isNotEmpty) {
       setState(() {
         _pin = _pin.substring(0, _pin.length - 1);
@@ -49,8 +53,13 @@ class _PinPenarikanScreenState extends State<PinPenarikanScreen> {
     }
   }
 
-  void _submit() {
-    if (_pin.length == 6) {
+  Future<void> _submit() async {
+    if (_pin.length != 6 || _isVerifying) return;
+    setState(() => _isVerifying = true);
+    try {
+      await ApiService.verifyPin(_pin);
+      if (!mounted) return;
+      setState(() => _isVerifying = false);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -61,6 +70,18 @@ class _PinPenarikanScreenState extends State<PinPenarikanScreen> {
             nominal: widget.nominal,
             biayaLayanan: widget.biayaLayanan,
           ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isVerifying = false;
+        _pin = '';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
         ),
       );
     }

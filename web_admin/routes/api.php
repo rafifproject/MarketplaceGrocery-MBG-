@@ -27,6 +27,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('profile', [AuthController::class, 'updateProfile']);
         Route::put('fcm-token', [AuthController::class, 'updateFcmToken']);
         Route::put('change-password', [AuthController::class, 'changePassword']);
+        Route::post('verify-pin', [AuthController::class, 'verifyPin']);
         Route::post('logout', [AuthController::class, 'logout']);
     });
 

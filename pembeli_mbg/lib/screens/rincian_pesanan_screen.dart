@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import '../widgets/mbg_background.dart';
+import 'pembeli_home_screen.dart';
 
-/// Halaman Rincian Pesanan (Aplikasi Pembeli)
-/// 100% Identik Screenshot Figma:
-/// - Header pill hijau dengan tombol kembali melengkung: "Rincian Pesanan"
-/// - Card 1: Estimasi Tiba (banner hijau) + Info Pengiriman (GrabExpress & Kurir) + Alamat Pengiriman
-/// - Card 2: Toko Sayur Mbak Putri + Produk Baby Pak Choi 1 Ikat (Rp7.000 x2) + Rincian Subtotal
-/// - Card 3: No. Pesanan + Metode Pembayaran (COD) + Waktu Pemesanan/Pengiriman
 class RincianPesananScreen extends StatelessWidget {
-  const RincianPesananScreen({super.key});
+  final OrderItemData? order;
+
+  const RincianPesananScreen({super.key, this.order});
 
   @override
   Widget build(BuildContext context) {
@@ -121,9 +118,9 @@ class RincianPesananScreen extends StatelessWidget {
               color: Color(0xFF8BBF8B),
               borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
             ),
-            child: const Text(
-              'Estimasi Tiba : 20–30 min',
-              style: TextStyle(
+            child: Text(
+              'Status: ${order?.statusText ?? 'Diproses'} • ${order?.deliveryTime ?? '20–30 min'}',
+              style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
@@ -168,19 +165,19 @@ class RincianPesananScreen extends StatelessWidget {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
-                            'Pesanan telah diserahkan ke kurir',
-                            style: TextStyle(
+                            order?.deliveryNote ?? 'Pesanan sedang diproses',
+                            style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF1E2022),
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            '28/09/2026 07:30',
-                            style: TextStyle(
+                            order?.createdAt ?? '-',
+                            style: const TextStyle(
                               fontSize: 11,
                               color: Color(0xFF888888),
                             ),
@@ -220,21 +217,13 @@ class RincianPesananScreen extends StatelessWidget {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
-                            'Amba (0812••••7890)',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
+                            order?.addressText ?? 'Alamat pengiriman tersimpan',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                               color: Color(0xFF1E2022),
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Jl. Cot Tengku Nie, Reuleut Timur, Kab Aceh Utara, Aceh',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: Color(0xFF666666),
                               height: 1.35,
                             ),
                           ),
@@ -271,17 +260,17 @@ class RincianPesananScreen extends StatelessWidget {
         children: [
           // Nama Toko
           Row(
-            children: const [
-              Icon(
+            children: [
+              const Icon(
                 Icons.storefront_rounded,
                 size: 20,
                 color: Color(0xFFE0AA54),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Toko Sayur Mbak Putri',
-                  style: TextStyle(
+                  order?.storeName ?? 'Toko',
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF1E2022),
@@ -294,7 +283,7 @@ class RincianPesananScreen extends StatelessWidget {
           const Divider(height: 1, color: Color(0xFFE5E5E5)),
           const SizedBox(height: 12),
 
-          // Baris Produk (Baby Pak Choi 1 Ikat)
+          // Baris Produk
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -308,15 +297,25 @@ class RincianPesananScreen extends StatelessWidget {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(
-                    'assets/images/product_pakchoi.png',
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(
-                      Icons.eco,
-                      size: 38,
-                      color: Color(0xFF01A852),
-                    ),
-                  ),
+                  child: (order?.productImage ?? '').startsWith('http')
+                      ? Image.network(
+                          order!.productImage,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.shopping_bag_outlined,
+                            size: 38,
+                            color: Color(0xFF01A852),
+                          ),
+                        )
+                      : Image.asset(
+                          order?.productImage ?? 'assets/images/daging_wagyu.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.shopping_bag_outlined,
+                            size: 38,
+                            color: Color(0xFF01A852),
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -329,9 +328,9 @@ class RincianPesananScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Baby Pak Choi 1 Ikat',
-                        style: TextStyle(
+                      Text(
+                        order?.productTitle ?? 'Produk',
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF1E2022),
@@ -339,9 +338,9 @@ class RincianPesananScreen extends StatelessWidget {
                       ),
                       Row(
                         children: [
-                          const Text(
-                            'Rp7.000',
-                            style: TextStyle(
+                          Text(
+                            order?.price ?? 'Rp0',
+                            style: const TextStyle(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w800,
                               color: Color(0xFFC47D2B),
@@ -357,9 +356,9 @@ class RincianPesananScreen extends StatelessWidget {
                               color: const Color(0xFFEFF5E6),
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: const Text(
-                              'x2',
-                              style: TextStyle(
+                            child: Text(
+                              order?.quantity ?? 'x1',
+                              style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF6B8A32),
@@ -380,13 +379,7 @@ class RincianPesananScreen extends StatelessWidget {
           const SizedBox(height: 12),
 
           // Rincian Subtotal
-          _buildSubtotalRow('Subtotal Produk', 'Rp7.000'),
-          const SizedBox(height: 6),
-          _buildSubtotalRow('Subtotal Pengiriman', 'Rp3.000'),
-          const SizedBox(height: 6),
-          _buildSubtotalRow('Subtotal Diskon Pengiriman', 'Rp0'),
-          const SizedBox(height: 6),
-          _buildSubtotalRow('Biaya Layanan', 'Rp2.000'),
+          _buildSubtotalRow('Total Pembayaran', order?.totalPrice ?? 'Rp0'),
         ],
       ),
     );
@@ -436,8 +429,8 @@ class RincianPesananScreen extends StatelessWidget {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Text(
+            children: [
+              const Text(
                 'No. Pesanan',
                 style: TextStyle(
                   fontSize: 13,
@@ -445,13 +438,13 @@ class RincianPesananScreen extends StatelessWidget {
                   color: Color(0xFF1E2022),
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  '260928000002XXXCBUY',
+                  order?.orderCode ?? '-',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11.5,
                     color: Color(0xFF444444),
                   ),
@@ -464,8 +457,8 @@ class RincianPesananScreen extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Expanded(
+            children: [
+              const Expanded(
                 child: Text(
                   'Metode Pembayaran',
                   style: TextStyle(
@@ -474,10 +467,10 @@ class RincianPesananScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                'Bayar Di tempat (COD)',
-                style: TextStyle(
+                order?.paymentMethod ?? '-',
+                style: const TextStyle(
                   fontSize: 12,
                   color: Color(0xFF444444),
                 ),
@@ -487,11 +480,9 @@ class RincianPesananScreen extends StatelessWidget {
           const SizedBox(height: 10),
           const Divider(height: 1, color: Color(0xFFD2D2D2)),
           const SizedBox(height: 10),
-          _buildInfoRow('Waktu Pemesanan', '28/09/2026 06:53'),
+          _buildInfoRow('Waktu Pemesanan', order?.createdAt ?? '-'),
           const SizedBox(height: 6),
-          _buildInfoRow('Waktu Pembayaran', '-'),
-          const SizedBox(height: 6),
-          _buildInfoRow('Waktu Pengiriman', '28/09/2026 07:30'),
+          _buildInfoRow('Status Pesanan', order?.statusText ?? '-'),
         ],
       ),
     );

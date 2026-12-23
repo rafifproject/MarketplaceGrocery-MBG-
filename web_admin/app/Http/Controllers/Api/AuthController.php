@@ -281,6 +281,25 @@ class AuthController extends Controller
         return response()->json(['message' => 'Password berhasil diperbarui. Silakan login kembali.']);
     }
 
+    public function verifyPin(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'pin' => ['required', 'digits:6'],
+        ]);
+
+        $user = $request->user();
+
+        if (! $user->transaction_pin) {
+            return response()->json(['message' => 'PIN transaksi belum diatur. Silakan atur PIN terlebih dahulu.'], 422);
+        }
+
+        if (! Hash::check($validated['pin'], $user->transaction_pin)) {
+            return response()->json(['message' => 'PIN salah! Masukkan 6 digit PIN yang sesuai.'], 422);
+        }
+
+        return response()->json(['message' => 'PIN terverifikasi.']);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()?->delete();

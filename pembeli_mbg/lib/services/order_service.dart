@@ -33,13 +33,30 @@ class OrderService {
         final priceNum = (firstItem['price'] as num?)?.toInt() ?? 0;
         final totalNum = (o['total_price'] as num?)?.toInt() ?? 0;
         final qty = (firstItem['quantity'] as num?)?.toInt() ?? 1;
+        final addrMap = o['address_snapshot'] is Map
+            ? Map<String, dynamic>.from(o['address_snapshot'] as Map)
+            : <String, dynamic>{};
+        final addrParts = [
+          addrMap['nama_penerima'] ?? addrMap['recipient_name'],
+          addrMap['phone'],
+          addrMap['street'],
+          addrMap['area'],
+        ].where((e) => e != null && e.toString().trim().isNotEmpty).map((e) => e.toString().trim()).toList();
+
+        final storeAction = switch (status) {
+          'belum_bayar' => 'Bayar',
+          'selesai' => 'Nilai',
+          _ => null,
+        };
 
         return OrderItemData(
           storeName: (store['name'] ?? 'Toko').toString(),
+          storeAction: storeAction,
           productTitle: (firstItem['product_name'] ?? 'Produk').toString(),
           productImage: (firstItem['product_image'] ?? 'assets/images/daging_wagyu.png').toString(),
           price: 'Rp$priceNum',
           quantity: 'x$qty',
+          productAction: 'Detail',
           deliveryAsset: status == 'dikirim' || status == 'selesai'
               ? 'assets/images/icon_order_motor.png'
               : 'assets/images/icon_order_box.png',
@@ -49,6 +66,11 @@ class OrderService {
           statusText: categoryStatus,
           statusColor: status == 'dibatalkan' ? const Color(0xFFEF4444) : const Color(0xFF01A852),
           categoryStatus: categoryStatus,
+          orderCode: (o['order_code'] ?? o['id'] ?? '-').toString(),
+          paymentMethod: (o['payment_method'] ?? '-').toString().toUpperCase(),
+          addressText: addrParts.isNotEmpty ? addrParts.join(' • ') : 'Alamat pengiriman tersimpan',
+          createdAt: (o['created_at'] ?? '-').toString(),
+          rawStatus: status,
         );
       }).toList();
 

@@ -203,6 +203,15 @@ class ApiService {
     return _decodeResponse(res);
   }
 
+  static Future<Map<String, dynamic>> verifyPin(String pin) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/auth/verify-pin'),
+      headers: await _headers(),
+      body: jsonEncode({'pin': pin}),
+    );
+    return _decodeResponse(res);
+  }
+
   // --- Dashboard & Toko ---
   static Future<Map<String, dynamic>> getDashboard() async {
     final res = await http.get(
