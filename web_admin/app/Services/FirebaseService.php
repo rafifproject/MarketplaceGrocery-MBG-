@@ -124,6 +124,7 @@ class FirebaseService
                 'android' => [
                     'priority' => 'high',
                     'notification' => [
+                        'channel_id' => 'mbg_high_importance_channel',
                         'sound' => 'default',
                         'default_sound' => true,
                         'notification_priority' => 'PRIORITY_HIGH',

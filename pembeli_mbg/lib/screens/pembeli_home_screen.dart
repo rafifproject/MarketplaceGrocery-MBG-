@@ -20,6 +20,7 @@ import 'pembayaran_transfer_screen.dart';
 import '../services/language_service.dart';
 import '../services/address_service.dart';
 import '../services/api_service.dart';
+import '../services/fcm_service.dart';
 import '../services/cart_service.dart';
 import '../services/order_service.dart';
 
@@ -193,6 +194,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
   void initState() {
     super.initState();
     _chatItems = [];
+    FcmService.initAndSyncToken();
     CartService.instance.syncFromApi();
     OrderService.instance.syncFromApi();
     AddressService.instance.syncFromApi();

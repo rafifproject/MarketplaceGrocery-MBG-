@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
+import '../services/fcm_service.dart';
 import '../widgets/mbg_background.dart';
 import 'penjual_notification_screen.dart';
 import 'penjual_produk_menu_screen.dart';
@@ -62,6 +63,7 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
   }
 
   Future<void> _loadAllData() async {
+    FcmService.initAndSyncToken();
     await Future.wait([
       _loadDashboard(),
       _loadIncomingOrders(),
