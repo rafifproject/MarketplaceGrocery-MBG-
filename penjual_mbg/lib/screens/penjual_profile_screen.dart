@@ -46,10 +46,10 @@ class _PenjualProfileScreenState extends State<PenjualProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _loadStoreAvatar();
+    _loadProfileAndStore();
   }
 
-  Future<void> _loadStoreAvatar() async {
+  Future<void> _loadProfileAndStore() async {
     try {
       final me = await ApiService.getMe();
       final user = me['user'] as Map<String, dynamic>?;
@@ -59,7 +59,18 @@ class _PenjualProfileScreenState extends State<PenjualProfileScreen> {
           ? dbAvatar
           : ApiService.resolveStoreAvatar(store?['name']?.toString());
       if (mounted) {
-        setState(() => _storeAvatar = avatar);
+        setState(() {
+          _storeAvatar = avatar;
+          _namaToko = (store?['name'] ?? '').toString();
+          _deskripsiToko = (store?['description'] ?? '').toString();
+          _noTeleponToko = (store?['phone'] ?? '').toString();
+          _alamatToko = (store?['address'] ?? '').toString();
+          _statusToko = (store?['is_open'] == false) ? 'Tutup' : 'Buka';
+
+          _namaPemilik = (user?['name'] ?? '').toString();
+          _noTelepon = (user?['phone'] ?? '').toString();
+          _email = (user?['email'] ?? '').toString();
+        });
       }
     } catch (_) {}
   }
@@ -164,23 +175,37 @@ class _PenjualProfileScreenState extends State<PenjualProfileScreen> {
     );
 
     if (result != null && mounted) {
+      final nextNama = (result['nama'] as String?)?.trim() ?? _namaToko;
+      final nextDeskripsi = (result['deskripsi'] as String?)?.trim() ?? _deskripsiToko;
+      final nextTelepon = (result['telepon'] as String?)?.trim() ?? _noTeleponToko;
+      final nextAlamat = (result['alamat'] as String?)?.trim() ?? _alamatToko;
+      final nextStatus = (result['status'] as String?)?.trim() ?? _statusToko;
+
       setState(() {
-        if (result['nama'] != null && (result['nama'] as String).isNotEmpty) {
-          _namaToko = result['nama'];
-        }
-        if (result['deskripsi'] != null && (result['deskripsi'] as String).isNotEmpty) {
-          _deskripsiToko = result['deskripsi'];
-        }
-        if (result['telepon'] != null && (result['telepon'] as String).isNotEmpty) {
-          _noTeleponToko = result['telepon'];
-        }
-        if (result['alamat'] != null && (result['alamat'] as String).isNotEmpty) {
-          _alamatToko = result['alamat'];
-        }
-        if (result['status'] != null && (result['status'] as String).isNotEmpty) {
-          _statusToko = result['status'];
-        }
+        if (nextNama.isNotEmpty) _namaToko = nextNama;
+        if (nextDeskripsi.isNotEmpty) _deskripsiToko = nextDeskripsi;
+        if (nextTelepon.isNotEmpty) _noTeleponToko = nextTelepon;
+        if (nextAlamat.isNotEmpty) _alamatToko = nextAlamat;
+        if (nextStatus.isNotEmpty) _statusToko = nextStatus;
       });
+
+      try {
+        await ApiService.updateStore(
+          name: _namaToko.isNotEmpty ? _namaToko : null,
+          description: _deskripsiToko,
+          phone: _noTeleponToko,
+          address: _alamatToko,
+          isOpen: _statusToko != 'Tutup',
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.redAccent,
+            content: Text('Gagal menyimpan ke server: ${e.toString().replaceFirst('Exception: ', '')}'),
+          ),
+        );
+      }
     }
   }
 
@@ -198,20 +223,32 @@ class _PenjualProfileScreenState extends State<PenjualProfileScreen> {
     );
 
     if (result != null && mounted) {
+      final nextNama = (result['nama'] as String?)?.trim() ?? _namaPemilik;
+      final nextTelepon = (result['telepon'] as String?)?.trim() ?? _noTelepon;
+      final nextEmail = (result['email'] as String?)?.trim() ?? _email;
+      final nextPassword = (result['password'] as String?) ?? _password;
+
       setState(() {
-        if (result['nama'] != null && (result['nama'] as String).isNotEmpty) {
-          _namaPemilik = result['nama'];
-        }
-        if (result['telepon'] != null && (result['telepon'] as String).isNotEmpty) {
-          _noTelepon = result['telepon'];
-        }
-        if (result['email'] != null && (result['email'] as String).isNotEmpty) {
-          _email = result['email'];
-        }
-        if (result['password'] != null && (result['password'] as String).isNotEmpty) {
-          _password = result['password'];
-        }
+        if (nextNama.isNotEmpty) _namaPemilik = nextNama;
+        if (nextTelepon.isNotEmpty) _noTelepon = nextTelepon;
+        if (nextEmail.isNotEmpty) _email = nextEmail;
+        if (nextPassword.isNotEmpty) _password = nextPassword;
       });
+
+      try {
+        await ApiService.updateProfile(
+          name: _namaPemilik.isNotEmpty ? _namaPemilik : null,
+          phone: _noTelepon,
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.redAccent,
+            content: Text('Gagal menyimpan ke server: ${e.toString().replaceFirst('Exception: ', '')}'),
+          ),
+        );
+      }
     }
   }
 

@@ -20,10 +20,36 @@ class _UbahPinScreenState extends State<UbahPinScreen> {
 
   // Steps: 0 = masukkan PIN lama, 1 = masukkan PIN baru, 2 = konfirmasi PIN baru
   int _step = 0;
+  bool _checkingPinStatus = true;
+  bool _hasExistingPin = true;
   String _pinLama = '';
   String _pinBaru = '';
   String _pinKonfirmasi = '';
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkExistingPin();
+  }
+
+  Future<void> _checkExistingPin() async {
+    try {
+      final wallet = await ApiService.getWallet();
+      final hasPin = wallet['has_pin'] == true;
+      if (!mounted) return;
+      setState(() {
+        _hasExistingPin = hasPin;
+        _step = hasPin ? 0 : 1;
+        _checkingPinStatus = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _checkingPinStatus = false;
+      });
+    }
+  }
 
   String get _currentPin {
     if (_step == 0) return _pinLama;
@@ -32,8 +58,9 @@ class _UbahPinScreenState extends State<UbahPinScreen> {
   }
 
   String get _headerTitle {
+    if (_checkingPinStatus) return 'PIN Transaksi';
     if (_step == 0) return 'Masukkan PIN Lama';
-    if (_step == 1) return 'Masukkan PIN Baru';
+    if (_step == 1) return _hasExistingPin ? 'Masukkan PIN Baru' : 'Buat PIN Baru';
     return 'Konfirmasi PIN Baru';
   }
 
@@ -188,7 +215,7 @@ class _UbahPinScreenState extends State<UbahPinScreen> {
                 fontSize: 18,
                 fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
                 onBack: () {
-                  if (_step == 0) {
+                  if (_checkingPinStatus || _step == 0 || (!_hasExistingPin && _step == 1)) {
                     Navigator.pop(context);
                   } else {
                     setState(() {
@@ -199,6 +226,14 @@ class _UbahPinScreenState extends State<UbahPinScreen> {
                   }
                 },
               ),
+
+              if (_checkingPinStatus)
+                const Expanded(
+                  child: Center(
+                    child: CircularProgressIndicator(color: Color(0xFF00AA5B)),
+                  ),
+                )
+              else ...[
 
               const SizedBox(height: 36),
 
@@ -309,6 +344,7 @@ class _UbahPinScreenState extends State<UbahPinScreen> {
                   ],
                 ),
               ),
+              ],
             ],
           ),
         ),

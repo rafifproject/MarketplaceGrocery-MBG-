@@ -153,6 +153,27 @@ class ApiService {
     return _decodeResponse(res);
   }
 
+  static Future<Map<String, dynamic>> updateStore({
+    String? name,
+    String? description,
+    String? phone,
+    String? address,
+    bool? isOpen,
+  }) async {
+    final res = await http.put(
+      Uri.parse('$baseUrl/seller/store'),
+      headers: await _headers(),
+      body: jsonEncode({
+        if (name != null) 'name': name,
+        if (description != null) 'description': description,
+        if (phone != null) 'phone': phone,
+        if (address != null) 'address': address,
+        if (isOpen != null) 'is_open': isOpen,
+      }),
+    );
+    return _decodeResponse(res);
+  }
+
   static Future<Map<String, dynamic>> updateProfile({
     String? name,
     String? username,
