@@ -236,6 +236,51 @@ class AuthController extends Controller
         return response()->json(['message' => 'Password berhasil diubah.']);
     }
 
+    public function verifyResetPin(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'identifier' => ['required', 'string', 'max:255'],
+            'pin' => ['required', 'digits:6'],
+        ]);
+
+        $id = trim($validated['identifier']);
+        $user = User::where('email', $id)->orWhere('phone', $id)->first();
+
+        if (! $user) {
+            return response()->json(['message' => 'Akun dengan email/no. HP tersebut tidak ditemukan.'], 404);
+        }
+
+        if (! $user->transaction_pin) {
+            return response()->json(['message' => 'Akun ini belum mengatur PIN. Silakan atur PIN di halaman Profil.'], 422);
+        }
+
+        if (! Hash::check($validated['pin'], $user->transaction_pin)) {
+            return response()->json(['message' => 'PIN salah! Pastikan sesuai dengan PIN yang terdaftar.'], 422);
+        }
+
+        return response()->json(['message' => 'PIN sesuai.']);
+    }
+
+    public function resetPasswordByPin(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'identifier' => ['required', 'string', 'max:255'],
+            'pin' => ['required', 'digits:6'],
+            'password' => ['required', 'string', 'min:6'],
+        ]);
+
+        $id = trim($validated['identifier']);
+        $user = User::where('email', $id)->orWhere('phone', $id)->first();
+
+        if (! $user || ! $user->transaction_pin || ! Hash::check($validated['pin'], $user->transaction_pin)) {
+            return response()->json(['message' => 'Verifikasi PIN gagal.'], 422);
+        }
+
+        $user->update(['password' => $validated['password']]);
+
+        return response()->json(['message' => 'Password berhasil diperbarui. Silakan login kembali.']);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()?->delete();

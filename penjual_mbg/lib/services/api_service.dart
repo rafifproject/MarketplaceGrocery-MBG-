@@ -174,6 +174,35 @@ class ApiService {
     return _decodeResponse(res);
   }
 
+  static Future<Map<String, dynamic>> verifyResetPin({
+    required String identifier,
+    required String pin,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/auth/verify-reset-pin'),
+      headers: await _headers(withAuth: false),
+      body: jsonEncode({'identifier': identifier, 'pin': pin}),
+    );
+    return _decodeResponse(res);
+  }
+
+  static Future<Map<String, dynamic>> resetPasswordByPin({
+    required String identifier,
+    required String pin,
+    required String password,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/auth/reset-password-by-pin'),
+      headers: await _headers(withAuth: false),
+      body: jsonEncode({
+        'identifier': identifier,
+        'pin': pin,
+        'password': password,
+      }),
+    );
+    return _decodeResponse(res);
+  }
+
   // --- Dashboard & Toko ---
   static Future<Map<String, dynamic>> getDashboard() async {
     final res = await http.get(

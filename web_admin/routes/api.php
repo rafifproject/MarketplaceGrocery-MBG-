@@ -10,6 +10,8 @@ Route::prefix('auth')->group(function () {
     Route::post('register', [AuthController::class, 'register']);
     Route::post('login', [AuthController::class, 'login']);
     Route::post('google', [AuthController::class, 'googleLogin']);
+    Route::post('verify-reset-pin', [AuthController::class, 'verifyResetPin']);
+    Route::post('reset-password-by-pin', [AuthController::class, 'resetPasswordByPin']);
 });
 
 // Katalog Publik (bisa diakses sebelum login)

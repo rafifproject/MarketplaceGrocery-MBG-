@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 
 enum ForgotPasswordStep { email, pin, newPassword }
@@ -24,6 +25,97 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   String _pin = '';
   bool _obscurePassword = true;
+  bool _isLoading = false;
+
+  void _submitEmailStep() {
+    if (_emailController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('Masukkan Gmail atau Nomor HP terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _currentStep = ForgotPasswordStep.pin;
+    });
+  }
+
+  Future<void> _verifyPinAndProceed() async {
+    if (_isLoading) return;
+    if (_pin.length != 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('Masukkan 6 digit PIN terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      await ApiService.verifyResetPin(
+        identifier: _emailController.text.trim(),
+        pin: _pin,
+      );
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showPinSuccessDialog();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _pin = '';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
+  Future<void> _submitNewPassword() async {
+    if (_isLoading) return;
+    final newPass = _newPasswordController.text.trim();
+    if (newPass.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('Password baru minimal 6 karakter.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      await ApiService.resetPasswordByPin(
+        identifier: _emailController.text.trim(),
+        pin: _pin,
+        password: newPass,
+      );
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFF00A852),
+          content: Text('Password berhasil diperbarui! Silakan login.'),
+        ),
+      );
+      widget.onBackToLogin();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -277,11 +369,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               scrollPadding: EdgeInsets.zero,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
-              onSubmitted: (_) {
-                setState(() {
-                  _currentStep = ForgotPasswordStep.pin;
-                });
-              },
+              onSubmitted: (_) => _submitEmailStep(),
               style: const TextStyle(
                 fontSize: 14,
                 color: Color(0xFF222222),
@@ -302,11 +390,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
           // Tombol Masuk (posisi dan tampilan sama persis dengan yang di page new password)
           GestureDetector(
-            onTap: () {
-              setState(() {
-                _currentStep = ForgotPasswordStep.pin;
-              });
-            },
+            onTap: _submitEmailStep,
             child: Container(
               height: 46,
               decoration: BoxDecoration(
@@ -386,7 +470,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 36),
           child: GestureDetector(
-            onTap: _showPinSuccessDialog,
+            onTap: _verifyPinAndProceed,
             child: Container(
               height: 44,
               decoration: BoxDecoration(
@@ -592,9 +676,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
           const SizedBox(height: 120),
 
-          // Tombol "Masuk" -> kembali ke login awal
+          // Tombol "Masuk" -> simpan password baru lalu kembali ke login awal
           GestureDetector(
-            onTap: widget.onBackToLogin,
+            onTap: _submitNewPassword,
             child: Container(
               height: 46,
               decoration: BoxDecoration(
