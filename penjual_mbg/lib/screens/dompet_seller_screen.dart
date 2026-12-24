@@ -387,11 +387,11 @@ class _DompetSellerScreenState extends State<DompetSellerScreen> {
     );
   }
 
-  void _openDetail({
+  Future<void> _openDetail({
     required String namaBank,
     required bool isBank,
-  }) {
-    Navigator.push(
+  }) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => PenarikanDanaScreen(
@@ -400,5 +400,6 @@ class _DompetSellerScreenState extends State<DompetSellerScreen> {
         ),
       ),
     );
+    _loadWallet();
   }
 }

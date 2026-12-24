@@ -57,7 +57,12 @@ class _PinPenarikanScreenState extends State<PinPenarikanScreen> {
     if (_pin.length != 6 || _isVerifying) return;
     setState(() => _isVerifying = true);
     try {
-      await ApiService.verifyPin(_pin);
+      await ApiService.requestWithdrawal(
+        bankName: widget.providerName,
+        accountNumber: widget.nomor,
+        amount: widget.nominal,
+        pin: _pin,
+      );
       if (!mounted) return;
       setState(() => _isVerifying = false);
       Navigator.pushReplacement(

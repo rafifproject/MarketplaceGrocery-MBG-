@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
@@ -177,23 +178,7 @@ class _ProdukTerlarisScreenState extends State<ProdukTerlarisScreen> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: image.startsWith('http')
-                ? Image.network(
-                    image,
-                    width: 68,
-                    height: 68,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _fallbackImage(),
-                  )
-                : image.isNotEmpty
-                    ? Image.asset(
-                        image,
-                        width: 68,
-                        height: 68,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _fallbackImage(),
-                      )
-                    : _fallbackImage(),
+            child: _buildProductImage(image),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -240,6 +225,41 @@ class _ProdukTerlarisScreenState extends State<ProdukTerlarisScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildProductImage(String raw) {
+    final img = raw.trim();
+    if (img.startsWith('data:image')) {
+      final idx = img.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(
+            base64Decode(img.substring(idx + 7)),
+            width: 68,
+            height: 68,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => _fallbackImage(),
+          );
+        } catch (_) {}
+      }
+    } else if (img.startsWith('http://') || img.startsWith('https://')) {
+      return Image.network(
+        img,
+        width: 68,
+        height: 68,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallbackImage(),
+      );
+    } else if (img.startsWith('assets/')) {
+      return Image.asset(
+        img,
+        width: 68,
+        height: 68,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallbackImage(),
+      );
+    }
+    return _fallbackImage();
   }
 
   Widget _fallbackImage() {

@@ -360,7 +360,10 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> requestWithdrawal({
-    required int bankAccountId,
+    int? bankAccountId,
+    String? bankName,
+    String? accountNumber,
+    String? accountHolder,
     required int amount,
     required String pin,
   }) async {
@@ -368,7 +371,10 @@ class ApiService {
       Uri.parse('$baseUrl/seller/withdrawals'),
       headers: await _headers(),
       body: jsonEncode({
-        'bank_account_id': bankAccountId,
+        if (bankAccountId != null) 'bank_account_id': bankAccountId,
+        if (bankName != null) 'bank_name': bankName,
+        if (accountNumber != null) 'account_number': accountNumber,
+        if (accountHolder != null) 'account_holder': accountHolder,
         'amount': amount,
         'pin': pin,
       }),

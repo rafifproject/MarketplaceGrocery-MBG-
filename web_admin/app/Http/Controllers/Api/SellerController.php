@@ -519,7 +519,10 @@ class SellerController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'bank_account_id' => ['required', 'exists:bank_accounts,id'],
+            'bank_account_id' => ['nullable', 'exists:bank_accounts,id'],
+            'bank_name' => ['required_without:bank_account_id', 'nullable', 'string', 'max:100'],
+            'account_number' => ['required_without:bank_account_id', 'nullable', 'string', 'max:50'],
+            'account_holder' => ['nullable', 'string', 'max:255'],
             'amount' => ['required', 'integer', 'min:10000'],
             'pin' => ['required', 'digits:6'],
         ]);
@@ -528,26 +531,81 @@ class SellerController extends Controller
             return response()->json(['message' => 'PIN transaksi salah.'], 422);
         }
 
-        $bankAccount = $store->bankAccounts()->findOrFail($validated['bank_account_id']);
+        $bankAccount = ! empty($validated['bank_account_id'])
+            ? $store->bankAccounts()->findOrFail($validated['bank_account_id'])
+            : $store->bankAccounts()->firstOrCreate(
+                [
+                    'bank_name' => $validated['bank_name'],
+                    'account_number' => $validated['account_number'],
+                ],
+                [
+                    'account_holder' => $validated['account_holder'] ?? $user->name,
+                    'is_primary' => false,
+                ]
+            );
 
-        $withdrawal = DB::transaction(function () use ($store, $bankAccount, $validated) {
+        $formattedAmount = 'Rp '.number_format($validated['amount'], 0, ',', '.');
+
+        $result = DB::transaction(function () use ($store, $bankAccount, $validated) {
+            Wallet::firstOrCreate(['store_id' => $store->id], ['balance' => 0]);
             $wallet = Wallet::where('store_id', $store->id)->lockForUpdate()->firstOrFail();
 
             if ($wallet->balance < $validated['amount']) {
-                abort(422, 'Saldo dompet tidak mencukupi.');
+                $failed = Withdrawal::create([
+                    'store_id' => $store->id,
+                    'bank_account_id' => $bankAccount->id,
+                    'amount' => $validated['amount'],
+                    'status' => 'rejected',
+                    'admin_note' => 'Saldo dompet tidak mencukupi.',
+                    'processed_at' => now(),
+                ]);
+
+                return ['ok' => false, 'withdrawal' => $failed, 'balance' => $wallet->balance];
             }
 
             $wallet->decrement('balance', $validated['amount']);
 
-            return Withdrawal::create([
+            $withdrawal = Withdrawal::create([
                 'store_id' => $store->id,
                 'bank_account_id' => $bankAccount->id,
                 'amount' => $validated['amount'],
-                'status' => 'pending',
+                'status' => 'approved',
+                'processed_at' => now(),
             ]);
+
+            return ['ok' => true, 'withdrawal' => $withdrawal, 'balance' => $wallet->fresh()->balance];
         });
 
-        return response()->json(['message' => 'Pengajuan penarikan dana berhasil dikirim.', 'withdrawal' => $withdrawal], 201);
+        if (! $result['ok']) {
+            $this->firebase->notifyUser(
+                $user,
+                'withdrawal',
+                'Penarikan Dana Gagal',
+                "Penarikan {$formattedAmount} ke {$bankAccount->bank_name} gagal karena saldo dompet tidak mencukupi.",
+                ['withdrawal_id' => $result['withdrawal']->id, 'status' => 'rejected']
+            );
+
+            return response()->json([
+                'message' => 'Saldo dompet tidak mencukupi.',
+                'withdrawal' => $result['withdrawal']->load('bankAccount'),
+                'balance' => $result['balance'],
+            ], 422);
+        }
+
+        $formattedBalance = 'Rp '.number_format($result['balance'], 0, ',', '.');
+        $this->firebase->notifyUser(
+            $user,
+            'withdrawal',
+            'Penarikan Dana Berhasil',
+            "Penarikan {$formattedAmount} ke {$bankAccount->bank_name} ({$bankAccount->account_number}) berhasil. Sisa saldo: {$formattedBalance}.",
+            ['withdrawal_id' => $result['withdrawal']->id, 'status' => 'approved']
+        );
+
+        return response()->json([
+            'message' => 'Penarikan dana berhasil diproses.',
+            'withdrawal' => $result['withdrawal']->load('bankAccount'),
+            'balance' => $result['balance'],
+        ], 201);
     }
 
     public function notifications(Request $request): JsonResponse

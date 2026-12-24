@@ -689,29 +689,8 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
                         child: child,
                       ),
                       child: SizedBox.expand(
-                        key: ValueKey('top_${_topProductIndex}_$resolvedImg'),
-                        child: resolvedImg.startsWith('http')
-                            ? Image.network(
-                                resolvedImg,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(
-                                  Icons.shopping_bag_outlined,
-                                  color: Color(0xFF285912),
-                                ),
-                              )
-                            : resolvedImg.isNotEmpty
-                                ? Image.asset(
-                                    resolvedImg,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(
-                                      Icons.shopping_bag_outlined,
-                                      color: Color(0xFF285912),
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.shopping_bag_outlined,
-                                    color: Color(0xFF285912),
-                                  ),
+                        key: ValueKey('top_${_topProductIndex}_${resolvedImg.hashCode}'),
+                        child: _buildTopProductImage(resolvedImg),
                       ),
                     ),
                   ),
@@ -1194,6 +1173,39 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
     );
   }
 
+
+  Widget _buildTopProductImage(String raw) {
+    final img = raw.trim();
+    const fallback = Icon(
+      Icons.shopping_bag_outlined,
+      color: Color(0xFF285912),
+    );
+    if (img.startsWith('data:image')) {
+      final idx = img.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(
+            base64Decode(img.substring(idx + 7)),
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback,
+          );
+        } catch (_) {}
+      }
+    } else if (img.startsWith('http://') || img.startsWith('https://')) {
+      return Image.network(
+        img,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    } else if (img.startsWith('assets/')) {
+      return Image.asset(
+        img,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    }
+    return fallback;
+  }
 
   Widget _buildHeaderAvatar() {
     final av = _storeAvatar;
