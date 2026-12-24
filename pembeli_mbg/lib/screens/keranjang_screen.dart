@@ -1184,6 +1184,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                         context,
                         MaterialPageRoute(
                           builder: (context) => PembayaranTransferScreen(
+                            orderId: item.orderId,
                             totalPayment: int.tryParse(item.totalPrice.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
                             storeName: item.storeName,
                             productTitle: item.productTitle,

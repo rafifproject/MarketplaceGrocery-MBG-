@@ -56,13 +56,16 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
     try {
       final rawOrders = await ApiService.getOrders();
       if (!mounted) return;
-      final mapped = rawOrders.map<Map<String, dynamic>>((o) {
+      final mapped = rawOrders
+          .where((o) => (o['status'] ?? '').toString() != 'belum_bayar')
+          .map<Map<String, dynamic>>((o) {
         final items = (o['items'] as List<dynamic>?) ?? [];
         final firstItem = items.isNotEmpty ? items.first as Map<String, dynamic> : <String, dynamic>{};
         final buyer = (o['buyer'] as Map<String, dynamic>?) ?? <String, dynamic>{};
         final status = (o['status'] ?? 'belum_diproses').toString();
+        final paymentMethod = (o['payment_method'] ?? '').toString().toLowerCase();
         final statusCategory = switch (status) {
-          'belum_bayar' || 'belum_diproses' => 'Belum diproses',
+          'belum_diproses' => 'Belum diproses',
           'dikemas' => 'Dikemas',
           'dikirim' => 'Dikirim',
           'selesai' => 'Selesai',
@@ -74,7 +77,9 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
         final qty = (firstItem['quantity'] as num?)?.toInt() ?? 1;
 
         final statusLeft = switch (statusCategory) {
-          'Belum diproses' => 'Menunggu konfirmasi penjual',
+          'Belum diproses' => paymentMethod == 'cod'
+              ? 'Pesanan COD • Menunggu konfirmasi'
+              : 'Menunggu konfirmasi penjual',
           'Dikemas' => 'Sedang dikemas',
           'Dikirim' => 'Diserahkan ke kurir',
           'Selesai' => 'Pesanan selesai',

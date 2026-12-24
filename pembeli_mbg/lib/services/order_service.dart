@@ -197,13 +197,69 @@ class OrderService {
     }).catchError((_) {});
   }
 
+  Future<void> addCodOrder({
+    required String storeName,
+    required String productTitle,
+    required String productImage,
+    required int unitPrice,
+    required int quantity,
+    required int totalPayment,
+  }) async {
+    final formatPrice = (int val) {
+      final s = val.toString();
+      final buf = StringBuffer();
+      for (int i = 0; i < s.length; i++) {
+        if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
+        buf.write(s[i]);
+      }
+      return 'Rp$buf';
+    };
+
+    final codItem = OrderItemData(
+      storeName: storeName,
+      storeAction: 'Lihat',
+      productTitle: productTitle,
+      productImage: productImage,
+      price: formatPrice(unitPrice),
+      quantity: 'x$quantity',
+      productAction: 'Detail',
+      deliveryAsset: 'assets/images/icon_order_box.png',
+      deliveryTime: '15–30 min',
+      deliveryNote: 'Bayar di tempat (COD) • Menunggu penjual',
+      totalPrice: formatPrice(totalPayment),
+      statusText: 'Dikemas',
+      statusColor: const Color(0xFF01A852),
+      categoryStatus: 'Dikemas',
+      paymentMethod: 'COD',
+      rawStatus: 'belum_diproses',
+    );
+
+    final currentList = List<OrderItemData>.from(orders.value);
+    currentList.insert(0, codItem);
+    orders.value = currentList;
+
+    try {
+      await ApiService.checkout(
+        paymentMethod: 'cod',
+        totalPrice: totalPayment,
+        items: [
+          {'product_name': productTitle, 'quantity': quantity},
+        ],
+      );
+      await syncFromApi();
+    } catch (_) {}
+  }
+
   // Ubah status pesanan menjadi Dikemas setelah user bayar / verifikasi
-  void markOrderAsPaid(String productTitle) {
+  Future<void> markOrderAsPaid(String productTitle, {int? orderId}) async {
     final currentList = List<OrderItemData>.from(orders.value);
     for (int i = 0; i < currentList.length; i++) {
-      if (currentList[i].productTitle == productTitle &&
-          currentList[i].categoryStatus == 'Belum Bayar') {
+      if ((orderId != null && currentList[i].orderId == orderId) ||
+          (currentList[i].productTitle == productTitle &&
+              currentList[i].categoryStatus == 'Belum Bayar')) {
         currentList[i] = OrderItemData(
+          orderId: currentList[i].orderId,
+          productId: currentList[i].productId,
           storeName: currentList[i].storeName,
           storeAction: 'Lihat',
           productTitle: currentList[i].productTitle,
@@ -218,14 +274,22 @@ class OrderService {
           statusText: 'Dikemas',
           statusColor: const Color(0xFF01A852),
           categoryStatus: 'Dikemas',
+          orderCode: currentList[i].orderCode,
+          paymentMethod: currentList[i].paymentMethod,
+          addressText: currentList[i].addressText,
+          createdAt: currentList[i].createdAt,
+          rawStatus: 'belum_diproses',
         );
         break;
       }
     }
     orders.value = currentList;
-    final orderId = _orderIdsByProduct[productTitle];
-    if (orderId != null) {
-      ApiService.confirmPayment(orderId).catchError((_) {});
+    final targetId = orderId ?? _orderIdsByProduct[productTitle];
+    if (targetId != null) {
+      try {
+        await ApiService.confirmPayment(targetId);
+        await syncFromApi();
+      } catch (_) {}
     }
   }
 }

@@ -37,6 +37,7 @@ class PembayaranTransferScreen extends StatefulWidget {
   final String productImage;
   final int unitPrice;
   final int quantity;
+  final int? orderId;
 
   const PembayaranTransferScreen({
     super.key,
@@ -47,6 +48,7 @@ class PembayaranTransferScreen extends StatefulWidget {
     this.productImage = 'assets/images/product_wagyu.png',
     this.unitPrice = 289900,
     this.quantity = 1,
+    this.orderId,
   });
 
   @override
@@ -175,8 +177,8 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
         _isVerifying = false;
       });
 
-      // Update status pesanan di riwayat menjadi Dikemas
-      OrderService.instance.markOrderAsPaid(widget.productTitle);
+      // Update status pesanan di riwayat menjadi Dikemas & konfirmasi ke server
+      OrderService.instance.markOrderAsPaid(widget.productTitle, orderId: widget.orderId);
 
       // Clear keranjang dan arahkan ke halaman Pesanan Selesai
       CartService.instance.clearCart();

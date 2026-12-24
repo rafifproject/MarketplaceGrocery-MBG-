@@ -318,6 +318,7 @@ class SellerController extends Controller
         $store = $this->getSellerStore($request);
         Order::autoCompleteExpired(storeId: $store->id);
         $query = $store->orders()
+            ->where('status', '!=', 'belum_bayar')
             ->with(['items.product:id,image', 'buyer:id,name,phone,avatar'])
             ->latest();
 
@@ -332,6 +333,12 @@ class SellerController extends Controller
     {
         $store = $this->getSellerStore($request);
         $order = $store->orders()->with('buyer', 'items')->findOrFail($id);
+
+        if ($order->status === 'belum_bayar') {
+            return response()->json([
+                'message' => 'Pesanan belum dibayar oleh pembeli. Tidak dapat diproses.',
+            ], 422);
+        }
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(['dikemas', 'dikirim', 'dibatalkan'])],

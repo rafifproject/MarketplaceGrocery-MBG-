@@ -225,7 +225,7 @@ class BuyerController extends Controller
     {
         $validated = $request->validate([
             'address_id' => ['nullable', 'exists:addresses,id'],
-            'payment_method' => ['required', Rule::in(['qris', 'transfer'])],
+            'payment_method' => ['required', Rule::in(['qris', 'transfer', 'cod'])],
             'delivery_note' => ['nullable', 'string'],
             'total_price' => ['nullable', 'integer', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
@@ -274,15 +274,18 @@ class BuyerController extends Controller
 
                 $finalTotal = $validated['total_price'] ?? $totalPrice;
 
-                $existingUnpaid = Order::where('buyer_id', $buyer->id)
+                $isCod = $validated['payment_method'] === 'cod';
+
+                $existingPending = Order::where('buyer_id', $buyer->id)
                     ->where('store_id', $storeId)
-                    ->where('status', 'belum_bayar')
+                    ->where('payment_method', $validated['payment_method'])
+                    ->where('status', $isCod ? 'belum_diproses' : 'belum_bayar')
                     ->where('total_price', $finalTotal)
-                    ->where('created_at', '>=', now()->subMinutes(5))
+                    ->where('created_at', '>=', now()->subMinutes(2))
                     ->first();
 
-                if ($existingUnpaid) {
-                    $orders[] = $existingUnpaid->load(['items', 'store:id,name']);
+                if ($existingPending) {
+                    $orders[] = $existingPending->load(['items', 'store:id,name']);
                     continue;
                 }
 
@@ -305,9 +308,9 @@ class BuyerController extends Controller
                     ],
                     'payment_method' => $validated['payment_method'],
                     'payment_status' => 'unpaid',
-                    'status' => 'belum_bayar',
+                    'status' => $isCod ? 'belum_diproses' : 'belum_bayar',
                     'total_price' => $finalTotal,
-                    'delivery_note' => $validated['delivery_note'] ?? null,
+                    'delivery_note' => $validated['delivery_note'] ?? ($isCod ? 'Bayar di tempat (COD)' : null),
                 ]);
 
                 foreach ($entries as $entry) {
@@ -331,15 +334,17 @@ class BuyerController extends Controller
                 $productIds = collect($entries)->pluck('product.id')->all();
                 $buyer->cartItems()->whereIn('product_id', $productIds)->delete();
 
-                $store = Store::with('owner')->find($storeId);
-                if ($store?->owner) {
-                    $this->firebase->notifyUser(
-                        $store->owner,
-                        'order',
-                        'Pesanan Baru Masuk',
-                        "Pesanan {$order->order_code} dari {$buyer->name} senilai Rp ".number_format($order->total_price, 0, ',', '.'),
-                        ['order_id' => $order->id, 'order_code' => $order->order_code]
-                    );
+                if ($isCod) {
+                    $store = Store::with('owner')->find($storeId);
+                    if ($store?->owner) {
+                        $this->firebase->notifyUser(
+                            $store->owner,
+                            'order',
+                            'Pesanan COD Baru Masuk',
+                            "Pesanan {$order->order_code} (COD) dari {$buyer->name} senilai Rp ".number_format($order->total_price, 0, ',', '.').' siap diproses.',
+                            ['order_id' => $order->id, 'order_code' => $order->order_code]
+                        );
+                    }
                 }
 
                 $orders[] = $order->load(['items', 'store:id,name']);

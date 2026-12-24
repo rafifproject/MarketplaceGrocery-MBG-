@@ -1170,36 +1170,36 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
   }
 
   void _onLanjutkanPesanan() {
-    if (_checkoutItems.isNotEmpty) {
-      final firstItem = _checkoutItems.first;
-      OrderService.instance.addPendingTransferOrder(
-        storeName: firstItem.storeName,
-        productTitle: firstItem.productTitle,
-        productImage: firstItem.productImage,
-        unitPrice: firstItem.unitPrice,
-        quantity: firstItem.quantity,
-        totalPayment: _totalPayment,
-        option: _currentTransferOption,
-        paymentMethod: _selectedPaymentIndex == 0 ? 'qris' : 'transfer',
-      );
-    }
+    // Jika metode pembayaran yang dipilih adalah QRIS (index 0) atau Transfer (index 2),
+    // buat pesanan berstatus belum_bayar (belum masuk ke penjual sebelum dibayar).
+    if (_selectedPaymentIndex == 0 || _selectedPaymentIndex == 2) {
+      if (_checkoutItems.isNotEmpty) {
+        final firstItem = _checkoutItems.first;
+        OrderService.instance.addPendingTransferOrder(
+          storeName: firstItem.storeName,
+          productTitle: firstItem.productTitle,
+          productImage: firstItem.productImage,
+          unitPrice: firstItem.unitPrice,
+          quantity: firstItem.quantity,
+          totalPayment: _totalPayment,
+          option: _currentTransferOption,
+          paymentMethod: _selectedPaymentIndex == 0 ? 'qris' : 'transfer',
+        );
+      }
 
-    // Jika metode pembayaran yang dipilih adalah QRIS (index 0), arahkan ke PembayaranQrisScreen
-    if (_selectedPaymentIndex == 0) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => PembayaranQrisScreen(
-            totalPayment: _totalPayment,
-            productTitle: _checkoutItems.isNotEmpty ? _checkoutItems.first.productTitle : null,
+      if (_selectedPaymentIndex == 0) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => PembayaranQrisScreen(
+              totalPayment: _totalPayment,
+              productTitle: _checkoutItems.isNotEmpty ? _checkoutItems.first.productTitle : null,
+            ),
           ),
-        ),
-      );
-      return;
-    }
+        );
+        return;
+      }
 
-    // Jika metode pembayaran yang dipilih adalah Transfer (index 2), arahkan ke PembayaranTransferScreen
-    if (_selectedPaymentIndex == 2) {
       final firstItem = _checkoutItems.first;
       Navigator.push(
         context,
@@ -1218,7 +1218,19 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
       return;
     }
 
-    // Untuk metode COD (index 1), clear keranjang dan arahkan ke PesananSelesaiScreen
+    // Untuk metode COD (index 1), buat pesanan COD ke backend (langsung status belum_diproses agar diproses penjual)
+    if (_checkoutItems.isNotEmpty) {
+      final firstItem = _checkoutItems.first;
+      OrderService.instance.addCodOrder(
+        storeName: firstItem.storeName,
+        productTitle: firstItem.productTitle,
+        productImage: firstItem.productImage,
+        unitPrice: firstItem.unitPrice,
+        quantity: firstItem.quantity,
+        totalPayment: _totalPayment,
+      );
+    }
+
     CartService.instance.clearCart();
     Navigator.pushReplacement(
       context,
