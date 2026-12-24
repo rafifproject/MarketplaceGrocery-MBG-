@@ -57,6 +57,7 @@ class ProductItem {
 
 class OrderItemData {
   final int? orderId;
+  final int? productId;
   final String storeName;
   final String? storeAction;
   final String productTitle;
@@ -82,9 +83,11 @@ class OrderItemData {
   final String? updatedAt;
   final String? rawStatus;
   final String? autoCompleteDeadline;
+  final Map<String, dynamic>? existingReview;
 
   const OrderItemData({
     this.orderId,
+    this.productId,
     required this.storeName,
     this.storeAction,
     required this.productTitle,
@@ -110,6 +113,7 @@ class OrderItemData {
     this.updatedAt,
     this.rawStatus,
     this.autoCompleteDeadline,
+    this.existingReview,
   });
 }
 
@@ -1527,11 +1531,18 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                           builder: (context) => InformasiOrderScreen(order: item),
                         ),
                       );
-                    } else if (item.storeAction == 'Nilai') {
+                    } else if (item.storeAction == 'Nilai' || item.storeAction == 'Lihat Penilaian') {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => NilaiPesananScreen(productName: item.productTitle),
+                          builder: (context) => NilaiPesananScreen(
+                            orderId: item.orderId,
+                            productId: item.productId,
+                            productName: item.productTitle,
+                            productPrice: item.price,
+                            productImage: item.productImage,
+                            existingReview: item.existingReview,
+                          ),
                         ),
                       );
                     } else if (item.storeAction == 'Diterima') {
@@ -1603,10 +1614,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.asset(
-                    item.productImage,
-                    fit: BoxFit.contain,
-                  ),
+                  child: _buildProductImage(item.productImage),
                 ),
               ),
               const SizedBox(width: 12),

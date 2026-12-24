@@ -375,6 +375,7 @@ class ApiService {
     required String productName,
     required int rating,
     String? comment,
+    String? image,
   }) async {
     final res = await http.post(
       Uri.parse('$baseUrl/buyer/reviews'),
@@ -383,6 +384,27 @@ class ApiService {
         'product_name': productName,
         'rating': rating,
         if (comment != null && comment.isNotEmpty) 'comment': comment,
+        if (image != null && image.isNotEmpty) 'image': image,
+      }),
+    );
+    return _decodeResponse(res);
+  }
+
+  static Future<Map<String, dynamic>> submitOrderReview({
+    required int orderId,
+    required int productId,
+    required int rating,
+    String? comment,
+    String? image,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/buyer/orders/$orderId/reviews'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'product_id': productId,
+        'rating': rating,
+        if (comment != null && comment.isNotEmpty) 'comment': comment,
+        if (image != null && image.isNotEmpty) 'image': image,
       }),
     );
     return _decodeResponse(res);

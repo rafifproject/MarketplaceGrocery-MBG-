@@ -318,7 +318,7 @@ class SellerController extends Controller
         $store = $this->getSellerStore($request);
         Order::autoCompleteExpired(storeId: $store->id);
         $query = $store->orders()
-            ->with(['items', 'buyer:id,name,phone,avatar'])
+            ->with(['items.product:id,image', 'buyer:id,name,phone,avatar'])
             ->latest();
 
         if ($request->filled('status')) {

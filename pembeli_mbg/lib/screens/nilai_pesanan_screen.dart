@@ -1,22 +1,27 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../services/api_service.dart';
+import '../services/order_service.dart';
 import '../widgets/mbg_background.dart';
 
-/// Halaman Nilai Pesanan & Penilaian Saya (Aplikasi Pembeli)
-/// 100% Identik Screenshot Figma:
-/// - Header pill hijau: "Nilai Pesanan" -> berubah "Penilaian Saya" setelah dikirim
-/// - Bintang rating interaktif: dapat diisi sesuai pilihan (1-5 bintang full warna kuning)
-/// - Kotak upload foto kamera
-/// - Kotak review teks (placeholder: "Kualitas : \nKetahanan : ...")
-/// - Tombol "Kirim Penilaian":
-///   * Abu-abu saat belum diisi
-///   * Berubah hijau saat sudah diisi rating / ulasan
-///   * Saat ditekan, muncul bubble ceklis: "Pesanan anda sudah di unggah"
-///   * Beralih ke tampilan "Penilaian Saya" dengan profil @ambalohya56 dan bintang penuh
 class NilaiPesananScreen extends StatefulWidget {
+  final int? orderId;
+  final int? productId;
   final String? productName;
+  final String? productPrice;
+  final String? productImage;
+  final Map<String, dynamic>? existingReview;
 
-  const NilaiPesananScreen({super.key, this.productName});
+  const NilaiPesananScreen({
+    super.key,
+    this.orderId,
+    this.productId,
+    this.productName,
+    this.productPrice,
+    this.productImage,
+    this.existingReview,
+  });
 
   @override
   State<NilaiPesananScreen> createState() => _NilaiPesananScreenState();
@@ -26,14 +31,60 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
   int _selectedRating = 0;
   final TextEditingController _reviewController = TextEditingController();
   bool _isSubmitted = false;
-  bool _hasPhoto = false;
+  bool _isSubmitting = false;
+  String? _reviewImageBase64;
+  String _reviewerHandle = '@pembeli';
+  String? _reviewerAvatar;
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
+    final existing = widget.existingReview;
+    if (existing != null) {
+      _isSubmitted = true;
+      _selectedRating = (existing['rating'] as num?)?.toInt() ?? 5;
+      _reviewController.text = (existing['comment'] ?? '').toString();
+      final img = existing['image']?.toString();
+      if (img != null && img.isNotEmpty) {
+        _reviewImageBase64 = img;
+      }
+    }
     _reviewController.addListener(() {
-      setState(() {});
+      if (mounted) setState(() {});
     });
+    _loadBuyerProfile();
+  }
+
+  Future<void> _loadBuyerProfile() async {
+    try {
+      final me = await ApiService.getMe();
+      final user = me['user'] as Map<String, dynamic>?;
+      if (!mounted || user == null) return;
+      final uname = (user['username'] ?? user['name'] ?? 'pembeli').toString().trim();
+      setState(() {
+        _reviewerHandle = uname.startsWith('@') ? uname : '@$uname';
+        _reviewerAvatar = user['avatar']?.toString();
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _pickReviewPhoto() async {
+    if (_isSubmitted) return;
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 720,
+        maxHeight: 720,
+        imageQuality: 70,
+      );
+      if (picked != null && mounted) {
+        final bytes = await picked.readAsBytes();
+        setState(() {
+          _reviewImageBase64 = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -51,30 +102,55 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
     });
   }
 
-  void _handleKirimPenilaian() {
+  Future<void> _handleKirimPenilaian() async {
     if (_isSubmitted) {
-      Navigator.pop(context);
+      Navigator.pop(context, true);
       return;
     }
 
-    if (!_isFormFilled) return;
-
-    // Tampilkan bubble ceklis sesuai permintaan: "Pesanan anda sudah di ungguh"
-    _showSuccessBubble();
+    if (!_isFormFilled || _isSubmitting) return;
 
     final finalRating = _selectedRating == 0 ? 5 : _selectedRating;
-    ApiService.submitReview(
-      productName: widget.productName ?? 'Produk',
-      rating: finalRating,
-      comment: _reviewController.text.trim(),
-    ).catchError((_) => <String, dynamic>{});
+    final comment = _reviewController.text.trim();
+    setState(() => _isSubmitting = true);
 
-    setState(() {
-      _isSubmitted = true;
-      if (_selectedRating == 0) {
-        _selectedRating = 5;
+    try {
+      if (widget.orderId != null && widget.productId != null) {
+        await ApiService.submitOrderReview(
+          orderId: widget.orderId!,
+          productId: widget.productId!,
+          rating: finalRating,
+          comment: comment,
+          image: _reviewImageBase64,
+        );
+      } else {
+        await ApiService.submitReview(
+          productName: widget.productName ?? 'Produk',
+          rating: finalRating,
+          comment: comment,
+          image: _reviewImageBase64,
+        );
       }
-    });
+      await OrderService.instance.syncFromApi();
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _isSubmitted = true;
+        if (_selectedRating == 0) {
+          _selectedRating = 5;
+        }
+      });
+      _showSuccessBubble();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('Gagal mengirim ulasan: ${e.toString().replaceFirst('Exception: ', '')}'),
+        ),
+      );
+    }
   }
 
   /// Menampilkan bubble ceklis floating di layar sesuai screenshot pengguna
@@ -253,32 +329,21 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Profil User (@ambalohya56) jika sudah dikirim (Sesuai Image 4)
+          // Profil Pembeli jika sudah dikirim / mode Lihat Penilaian
           if (_isSubmitted) ...[
             Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Image.asset(
-                    'assets/images/avatar_amba.png',
+                ClipOval(
+                  child: SizedBox(
                     width: 36,
                     height: 36,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF01A852),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.person, color: Colors.white, size: 20),
-                    ),
+                    child: _buildDynamicImage(_reviewerAvatar, fallbackIcon: Icons.person),
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Text(
-                  '@ambalohya56',
-                  style: TextStyle(
+                Text(
+                  _reviewerHandle,
+                  style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF1E2022),
@@ -289,11 +354,11 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
             const SizedBox(height: 14),
           ],
 
-          // Baris Produk Norwegian Salmon 500gr + Harga + Bintang
+          // Baris Produk Real-Time + Harga + Bintang
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Gambar Produk dalam kontainer hijau muda (Sesuai Figma)
+              // Gambar Produk dalam kontainer hijau muda
               Container(
                 width: 82,
                 height: 82,
@@ -303,14 +368,9 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.asset(
-                    'assets/images/product_salmon.png',
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(
-                      Icons.set_meal,
-                      size: 40,
-                      color: Color(0xFF01A852),
-                    ),
+                  child: _buildDynamicImage(
+                    widget.productImage,
+                    fallbackIcon: Icons.shopping_bag_outlined,
                   ),
                 ),
               ),
@@ -321,18 +381,18 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Norwegian Salmon 500gr',
-                      style: TextStyle(
+                    Text(
+                      (widget.productName ?? 'Produk').replaceAll('\n', ' '),
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF1E2022),
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Rp152.000',
-                      style: TextStyle(
+                    Text(
+                      widget.productPrice ?? 'Rp0',
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFFC47D2B),
@@ -374,11 +434,7 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
           if (!_isSubmitted) ...[
             // Tombol Upload Foto Kamera (Kontainer hijau muda)
             GestureDetector(
-              onTap: () {
-                setState(() {
-                  _hasPhoto = !_hasPhoto;
-                });
-              },
+              onTap: _pickReviewPhoto,
               behavior: HitTestBehavior.opaque,
               child: Container(
                 width: double.infinity,
@@ -403,7 +459,7 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
                         color: Color(0xFF5A7E5A),
                         size: 24,
                       ),
-                      if (_hasPhoto) ...[
+                      if (_reviewImageBase64 != null) ...[
                         const SizedBox(width: 8),
                         const Text(
                           '1 Foto Dipilih',
@@ -463,15 +519,78 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
                 ),
               ),
             ),
+          ] else ...[
+            if (_reviewImageBase64 != null && _reviewImageBase64!.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  height: 150,
+                  width: double.infinity,
+                  child: _buildDynamicImage(_reviewImageBase64, fallbackIcon: Icons.image_outlined),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF4F6F5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _reviewController.text.trim().isNotEmpty
+                    ? _reviewController.text.trim()
+                    : 'Pembeli memberikan rating $_selectedRating bintang.',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: Color(0xFF1E2022),
+                  height: 1.45,
+                ),
+              ),
+            ),
           ],
         ],
       ),
     );
   }
 
-  /// Tombol Bawah "Kirim Penilaian"
-  /// - Berwarna abu-abu saat belum diisi
-  /// - Berwarna hijau saat sudah diisi (atau saat status Penilaian Saya)
+  Widget _buildDynamicImage(String? rawImage, {required IconData fallbackIcon}) {
+    final img = (rawImage ?? '').trim();
+    Widget fallback() => Container(
+          color: const Color(0xFFE8F5E9),
+          alignment: Alignment.center,
+          child: Icon(fallbackIcon, color: const Color(0xFF01A852), size: 32),
+        );
+
+    if (img.startsWith('data:image')) {
+      final idx = img.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(
+            base64Decode(img.substring(idx + 7)),
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback(),
+          );
+        } catch (_) {}
+      }
+    } else if (img.startsWith('http://') || img.startsWith('https://')) {
+      return Image.network(
+        img,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    } else if (img.startsWith('assets/')) {
+      return Image.asset(
+        img,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    }
+    return fallback();
+  }
+
+  /// Tombol Bawah "Kirim Penilaian" / "Kembali"
   Widget _buildBottomButton() {
     final isGreen = _isSubmitted || _isFormFilled;
 
@@ -481,7 +600,7 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
         width: double.infinity,
         height: 48,
         child: ElevatedButton(
-          onPressed: isGreen ? _handleKirimPenilaian : null,
+          onPressed: (isGreen && !_isSubmitting) ? _handleKirimPenilaian : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: isGreen ? const Color(0xFF86BA86) : const Color(0xFFA3A3A3),
             disabledBackgroundColor: const Color(0xFFA3A3A3),
@@ -492,9 +611,9 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
               borderRadius: BorderRadius.circular(10),
             ),
           ),
-          child: const Text(
-            'Kirim Penilaian',
-            style: TextStyle(
+          child: Text(
+            _isSubmitting ? 'Mengirim...' : (_isSubmitted ? 'Kembali' : 'Kirim Penilaian'),
+            style: const TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
               color: Color(0xFF1E2022),

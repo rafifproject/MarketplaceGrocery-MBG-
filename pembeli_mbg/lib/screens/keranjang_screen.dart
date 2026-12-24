@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../widgets/mbg_background.dart';
 import '../services/cart_service.dart';
@@ -1010,6 +1011,41 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     );
   }
 
+  Widget _buildOrderProductImage(String rawImage) {
+    final img = rawImage.trim();
+    Widget fallback() => const Icon(
+          Icons.shopping_bag_outlined,
+          color: Color(0xFF01A852),
+          size: 28,
+        );
+
+    if (img.startsWith('data:image')) {
+      final idx = img.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(
+            base64Decode(img.substring(idx + 7)),
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback(),
+          );
+        } catch (_) {}
+      }
+    } else if (img.startsWith('http://') || img.startsWith('https://')) {
+      return Image.network(
+        img,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    } else if (img.startsWith('assets/')) {
+      return Image.asset(
+        img,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    }
+    return fallback();
+  }
+
   Widget _buildCardDivider() {
     return Row(
       children: [
@@ -1077,11 +1113,18 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                           builder: (context) => InformasiOrderScreen(order: item),
                         ),
                       );
-                    } else if (item.storeAction == 'Nilai') {
+                    } else if (item.storeAction == 'Nilai' || item.storeAction == 'Lihat Penilaian') {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => NilaiPesananScreen(productName: item.productTitle),
+                          builder: (context) => NilaiPesananScreen(
+                            orderId: item.orderId,
+                            productId: item.productId,
+                            productName: item.productTitle,
+                            productPrice: item.price,
+                            productImage: item.productImage,
+                            existingReview: item.existingReview,
+                          ),
                         ),
                       );
                     } else if (item.storeAction == 'Diterima' && item.orderId != null) {
@@ -1205,10 +1248,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.asset(
-                    item.productImage,
-                    fit: BoxFit.contain,
-                  ),
+                  child: _buildOrderProductImage(item.productImage),
                 ),
               ),
               const SizedBox(width: 12),

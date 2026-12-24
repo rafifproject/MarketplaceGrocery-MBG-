@@ -360,7 +360,7 @@ class BuyerController extends Controller
 
         $query = $request->user()
             ->orders()
-            ->with(['items', 'store:id,name,avatar'])
+            ->with(['items.product:id,image', 'store:id,name,avatar', 'reviews'])
             ->latest();
 
         if ($request->filled('status')) {
@@ -440,7 +440,7 @@ class BuyerController extends Controller
             'product_id' => ['required', 'exists:products,id'],
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['nullable', 'string'],
-            'image' => ['nullable', 'string', 'max:500'],
+            'image' => ['nullable', 'string'],
         ]);
 
         $review = DB::transaction(function () use ($request, $order, $validated) {
@@ -474,7 +474,7 @@ class BuyerController extends Controller
             'order_id' => ['nullable', 'exists:orders,id'],
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['nullable', 'string'],
-            'image' => ['nullable', 'string', 'max:500'],
+            'image' => ['nullable', 'string'],
         ]);
 
         $product = ! empty($validated['product_id'])

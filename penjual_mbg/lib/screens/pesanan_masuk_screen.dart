@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
@@ -94,12 +95,23 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
         final deliveryIcon = (statusCategory == 'Dikirim' || statusCategory == 'Selesai') ? 'motor' : 'box';
         final inlineAction = statusCategory == 'Dikemas' ? 'Serahkan' : null;
 
+        final productMap = firstItem['product'] is Map
+            ? Map<String, dynamic>.from(firstItem['product'] as Map)
+            : <String, dynamic>{};
+        final rawItemImg = (firstItem['product_image'] ?? '').toString().trim();
+        final rawProdImg = (productMap['image'] ?? '').toString().trim();
+        final resolvedImage = (rawItemImg.isNotEmpty && !rawItemImg.startsWith('/data/'))
+            ? rawItemImg
+            : (rawProdImg.isNotEmpty && !rawProdImg.startsWith('/data/')
+                ? rawProdImg
+                : 'assets/images/product_iga_sapi_potong.png');
+
         return {
           'id': (o['order_code'] ?? o['id']).toString(),
           'orderId': o['id'],
           'date': (o['created_at'] ?? '').toString(),
           'title': (firstItem['product_name'] ?? 'Produk').toString(),
-          'image': (firstItem['product_image'] ?? 'assets/images/product_iga_sapi_potong.png').toString(),
+          'image': resolvedImage,
           'price': 'Rp$priceNum',
           'qty': 'x$qty',
           'totalPrice': 'Rp$totalNum',
@@ -543,12 +555,7 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.asset(
-                    order['image'] as String,
-                    width: 60,
-                    height: 60,
-                    fit: BoxFit.cover,
-                  ),
+                  child: _buildOrderImage(order['image'] as String?, size: 60),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -992,25 +999,7 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
                 // Gambar Produk (Ukuran 78x78 persis Figma)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(
-                    order['image'] as String,
-                    width: 78,
-                    height: 78,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: 78,
-                      height: 78,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5E9),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.fastfood,
-                        color: Color(0xFF00A852),
-                        size: 36,
-                      ),
-                    ),
-                  ),
+                  child: _buildOrderImage(order['image'] as String?, size: 78),
                 ),
                 const SizedBox(width: 14),
 
@@ -1340,5 +1329,54 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildOrderImage(String? rawImage, {required double size}) {
+    final img = (rawImage ?? '').trim();
+    Widget fallback() => Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8F5E9),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Icon(
+            Icons.fastfood,
+            color: Color(0xFF00A852),
+            size: 32,
+          ),
+        );
+
+    if (img.startsWith('data:image')) {
+      final idx = img.indexOf('base64,');
+      if (idx != -1) {
+        try {
+          return Image.memory(
+            base64Decode(img.substring(idx + 7)),
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback(),
+          );
+        } catch (_) {}
+      }
+    } else if (img.startsWith('http://') || img.startsWith('https://')) {
+      return Image.network(
+        img,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    } else if (img.startsWith('assets/')) {
+      return Image.asset(
+        img,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    }
+    return fallback();
   }
 }

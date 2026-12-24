@@ -43,11 +43,27 @@ class OrderService {
           addrMap['area'],
         ].where((e) => e != null && e.toString().trim().isNotEmpty).map((e) => e.toString().trim()).toList();
 
+        final productMap = firstItem['product'] is Map
+            ? Map<String, dynamic>.from(firstItem['product'] as Map)
+            : <String, dynamic>{};
+        final rawItemImg = (firstItem['product_image'] ?? '').toString().trim();
+        final rawProdImg = (productMap['image'] ?? '').toString().trim();
+        final resolvedImage = (rawItemImg.isNotEmpty && !rawItemImg.startsWith('/data/'))
+            ? rawItemImg
+            : (rawProdImg.isNotEmpty && !rawProdImg.startsWith('/data/')
+                ? rawProdImg
+                : 'assets/images/daging_wagyu.png');
+
+        final reviews = (o['reviews'] as List<dynamic>?) ?? [];
+        final existingReview = reviews.isNotEmpty
+            ? Map<String, dynamic>.from(reviews.first as Map)
+            : null;
+
         final storeAction = switch (status) {
           'belum_bayar' => 'Bayar',
           'belum_diproses' || 'dikemas' => 'Lihat',
           'dikirim' => 'Diterima',
-          'selesai' => 'Nilai',
+          'selesai' => existingReview != null ? 'Lihat Penilaian' : 'Nilai',
           _ => null,
         };
 
@@ -69,10 +85,11 @@ class OrderService {
 
         return OrderItemData(
           orderId: (o['id'] as num?)?.toInt(),
+          productId: (firstItem['product_id'] as num?)?.toInt(),
           storeName: (store['name'] ?? 'Toko').toString(),
           storeAction: storeAction,
           productTitle: (firstItem['product_name'] ?? 'Produk').toString(),
-          productImage: (firstItem['product_image'] ?? 'assets/images/daging_wagyu.png').toString(),
+          productImage: resolvedImage,
           price: 'Rp$priceNum',
           quantity: 'x$qty',
           productAction: 'Detail',
@@ -95,6 +112,7 @@ class OrderService {
           updatedAt: o['updated_at']?.toString(),
           rawStatus: status,
           autoCompleteDeadline: deadlineRaw,
+          existingReview: existingReview,
         );
       }).toList();
 
