@@ -579,7 +579,7 @@ class SellerController extends Controller
         if (! $result['ok']) {
             $this->firebase->notifyUser(
                 $user,
-                'withdrawal',
+                'finance',
                 'Penarikan Dana Gagal',
                 "Penarikan {$formattedAmount} ke {$bankAccount->bank_name} gagal karena saldo dompet tidak mencukupi.",
                 ['withdrawal_id' => $result['withdrawal']->id, 'status' => 'rejected']
@@ -595,7 +595,7 @@ class SellerController extends Controller
         $formattedBalance = 'Rp '.number_format($result['balance'], 0, ',', '.');
         $this->firebase->notifyUser(
             $user,
-            'withdrawal',
+            'finance',
             'Penarikan Dana Berhasil',
             "Penarikan {$formattedAmount} ke {$bankAccount->bank_name} ({$bankAccount->account_number}) berhasil. Sisa saldo: {$formattedBalance}.",
             ['withdrawal_id' => $result['withdrawal']->id, 'status' => 'approved']

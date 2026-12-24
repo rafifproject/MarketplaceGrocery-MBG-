@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
 import '../widgets/mbg_background.dart';
 import '../widgets/penjual_capsule_header.dart';
 import 'detail_rekening_screen.dart';
@@ -34,6 +35,29 @@ class _KeuanganPembayaranScreenState extends State<KeuanganPembayaranScreen> {
 
   bool _danaDeleted = false;
   bool _bsiDeleted = false;
+  bool _isLoadingAccounts = true;
+  List<Map<String, dynamic>> _bankAccounts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBankAccounts();
+  }
+
+  Future<void> _loadBankAccounts() async {
+    try {
+      final wallet = await ApiService.getWallet();
+      final raw = (wallet['bank_accounts'] as List<dynamic>?) ?? [];
+      if (!mounted) return;
+      setState(() {
+        _bankAccounts = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _isLoadingAccounts = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingAccounts = false);
+    }
+  }
 
   Future<void> _navigateToDetail(AccountType type) async {
     final isDana = type == AccountType.dana;
@@ -236,21 +260,43 @@ class _KeuanganPembayaranScreenState extends State<KeuanganPembayaranScreen> {
                     const SizedBox(height: 24),
                     GestureDetector(
                       onTap: isValid
-                          ? () {
+                          ? () async {
+                              final nomor = nomorCtrl.text.trim();
+                              final nama = namaCtrl.text.trim();
                               Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '$selectedType berhasil ditambahkan!',
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                              try {
+                                await ApiService.storeBankAccount(
+                                  bankName: selectedType,
+                                  accountNumber: nomor,
+                                  accountHolder: nama,
+                                  isPrimary: _bankAccounts.isEmpty,
+                                );
+                                await _loadBankAccounts();
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      '$selectedType berhasil ditambahkan!',
+                                      style: const TextStyle(fontWeight: FontWeight.bold),
+                                    ),
+                                    backgroundColor: const Color(0xFF00AA5B),
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
                                   ),
-                                  backgroundColor: const Color(0xFF00AA5B),
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
+                                );
+                              } catch (e) {
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Gagal menyimpan rekening: ${e.toString().replaceFirst('Exception: ', '')}',
+                                    ),
+                                    backgroundColor: Colors.redAccent,
                                   ),
-                                ),
-                              );
+                                );
+                              }
                             }
                           : null,
                       behavior: HitTestBehavior.opaque,
@@ -589,63 +635,151 @@ class _KeuanganPembayaranScreenState extends State<KeuanganPembayaranScreen> {
     );
   }
 
-  /// Saved Account Cards Stack matching Figma Image exactly
+  /// Saved Account Cards Stack from real database records
   Widget _buildSavedAccountCardStack() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cardWidth = constraints.maxWidth;
-        // Aspect ratio of the original asset is 316 / 224 ~ 1.41
-        final cardHeight = cardWidth * (224 / 316);
+    if (_isLoadingAccounts) {
+      return const SizedBox(
+        height: 120,
+        child: Center(
+          child: CircularProgressIndicator(color: Color(0xFF00AA5B)),
+        ),
+      );
+    }
 
-        return Stack(
+    if (_bankAccounts.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF4F1F1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: const Column(
           children: [
-            // The visual card graphic matching Figma 100%
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.asset(
-                'assets/images/saved_account_cards.png',
-                width: cardWidth,
-                height: cardHeight,
-                fit: BoxFit.fill,
+            Icon(Icons.account_balance_wallet_outlined, size: 36, color: Color(0xFF94A3B8)),
+            SizedBox(height: 8),
+            Text(
+              'Belum ada rekening / e-wallet terdaftar',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
               ),
             ),
-
-            // Top Detail Button Overlay (DANA card detail) - enlarged & accurately positioned
-            if (!_danaDeleted)
-              Positioned(
-                right: cardWidth * 0.04,
-                top: cardHeight * 0.17,
-                width: cardWidth * 0.36,
-                height: cardHeight * 0.23,
-                child: GestureDetector(
-                  key: const Key('dana_detail_button'),
-                  onTap: () => _navigateToDetail(AccountType.dana),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    color: Colors.transparent,
-                  ),
-                ),
-              ),
-
-            // Bottom Detail Button Overlay (BSI card detail) - enlarged & accurately positioned
-            if (!_bsiDeleted)
-              Positioned(
-                right: cardWidth * 0.04,
-                top: cardHeight * 0.41,
-                width: cardWidth * 0.36,
-                height: cardHeight * 0.25,
-                child: GestureDetector(
-                  key: const Key('bsi_detail_button'),
-                  onTap: () => _navigateToDetail(AccountType.bsi),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    color: Colors.transparent,
-                  ),
-                ),
-              ),
           ],
+        ),
+      );
+    }
+
+    return Column(
+      children: List.generate(_bankAccounts.length, (index) {
+        final acc = _bankAccounts[index];
+        final bankName = (acc['bank_name'] ?? 'Rekening').toString();
+        final number = (acc['account_number'] ?? '-').toString();
+        final holder = (acc['account_holder'] ?? '-').toString();
+        final isEwallet = bankName.toUpperCase().contains('DANA') ||
+            bankName.toUpperCase().contains('OVO') ||
+            bankName.toUpperCase().contains('GOPAY');
+
+        final masked = number.length > 4
+            ? '${number.substring(0, 4)} **** ${number.substring(number.length - 4)}'
+            : number;
+
+        final gradientColors = isEwallet
+            ? const [Color(0xFF108EE9), Color(0xFF0066CC)]
+            : const [Color(0xFF9AD0B0), Color(0xFFF6D377)];
+        final textColor = isEwallet ? Colors.white : const Color(0xFF1F4827);
+
+        return Container(
+          margin: EdgeInsets.only(bottom: index == _bankAccounts.length - 1 ? 0 : 12),
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: gradientColors,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(
+                color: Color.fromRGBO(0, 0, 0, 0.14),
+                blurRadius: 8,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    bankName,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => DetailRekeningScreen(
+                            accountType: isEwallet ? AccountType.dana : AccountType.bsi,
+                            initialNamaBank: bankName,
+                            initialJenisLayanan: isEwallet ? 'E-wallet' : 'Bank',
+                            initialNomorAkun: number,
+                            initialNamaPemilik: holder,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Text(
+                        'Detail',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F4827),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                masked,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                holder,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: textColor.withValues(alpha: 0.85),
+                ),
+              ),
+            ],
+          ),
         );
-      },
+      }),
     );
   }
 

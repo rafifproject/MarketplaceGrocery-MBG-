@@ -1015,6 +1015,8 @@ class ProfileChangePasswordScreen extends StatefulWidget {
 
 class _ProfileChangePasswordScreenState extends State<ProfileChangePasswordScreen> {
   bool _isNewPasswordStep = false;
+  bool _isVerifyingPin = false;
+  bool _isSavingPassword = false;
   String _pin = '';
   final TextEditingController _passwordController = TextEditingController();
   final bool _obscurePassword = true;
@@ -1267,19 +1269,39 @@ class _ProfileChangePasswordScreenState extends State<ProfileChangePasswordScree
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 36),
           child: GestureDetector(
-            onTap: () {
-              if (_pin.length == 6) {
-                _showPinSuccessDialog();
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(tr('Masukkan 6 digit PIN terlebih dahulu', 'Please enter 6-digit PIN first')),
-                    backgroundColor: Colors.redAccent,
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
-              }
-            },
+            onTap: _isVerifyingPin
+                ? null
+                : () async {
+                    if (_pin.length != 6) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(tr('Masukkan 6 digit PIN terlebih dahulu', 'Please enter 6-digit PIN first')),
+                          backgroundColor: Colors.redAccent,
+                          duration: const Duration(seconds: 1),
+                        ),
+                      );
+                      return;
+                    }
+                    setState(() => _isVerifyingPin = true);
+                    try {
+                      await ApiService.verifyPin(_pin);
+                      if (!mounted) return;
+                      setState(() => _isVerifyingPin = false);
+                      _showPinSuccessDialog();
+                    } catch (e) {
+                      if (!mounted) return;
+                      setState(() {
+                        _isVerifyingPin = false;
+                        _pin = '';
+                      });
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(e.toString().replaceFirst('Exception: ', '')),
+                          backgroundColor: Colors.redAccent,
+                        ),
+                      );
+                    }
+                  },
             child: Container(
               height: 44,
               decoration: BoxDecoration(
@@ -1474,27 +1496,49 @@ class _ProfileChangePasswordScreenState extends State<ProfileChangePasswordScree
 
           // Tombol "Lanjut" (Gold Accent) Sesuai Gambar
           GestureDetector(
-            onTap: () {
-              if (_passwordController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(tr('Masukkan sandi terbaru Anda', 'Please enter your new password')),
-                    backgroundColor: Colors.redAccent,
-                  ),
-                );
-                return;
-              }
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(tr('Password berhasil diubah!', 'Password changed successfully!')),
-                  backgroundColor: const Color(0xFF00B359),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-
-              Navigator.pop(context); // Kembali ke ProfileScreen
-            },
+            onTap: _isSavingPassword
+                ? null
+                : () async {
+                    final newPass = _passwordController.text.trim();
+                    if (newPass.length < 8) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(tr('Kata sandi baru minimal 8 karakter', 'New password must be at least 8 characters')),
+                          backgroundColor: Colors.redAccent,
+                        ),
+                      );
+                      return;
+                    }
+                    setState(() => _isSavingPassword = true);
+                    try {
+                      final me = await ApiService.getMe();
+                      final email = (me['user']?['email'] ?? '').toString();
+                      await ApiService.resetPasswordByPin(
+                        identifier: email,
+                        pin: _pin,
+                        password: newPass,
+                      );
+                      if (!mounted) return;
+                      setState(() => _isSavingPassword = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(tr('Password berhasil diubah!', 'Password changed successfully!')),
+                          backgroundColor: const Color(0xFF00B359),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                      Navigator.pop(context);
+                    } catch (e) {
+                      if (!mounted) return;
+                      setState(() => _isSavingPassword = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(e.toString().replaceFirst('Exception: ', '')),
+                          backgroundColor: Colors.redAccent,
+                        ),
+                      );
+                    }
+                  },
             child: Container(
               height: 46,
               decoration: BoxDecoration(
