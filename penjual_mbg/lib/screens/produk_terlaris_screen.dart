@@ -56,6 +56,7 @@ class _ProdukTerlarisScreenState extends State<ProdukTerlarisScreen> {
 
   String _resolveImage(String? raw) {
     if (raw == null || raw.isEmpty) return '';
+    if (raw.startsWith('data:image')) return raw;
     if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
     if (raw.startsWith('assets/')) return raw;
     if (raw.startsWith('/storage/') || raw.startsWith('storage/')) {

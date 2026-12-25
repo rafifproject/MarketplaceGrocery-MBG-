@@ -346,7 +346,9 @@ class SellerController extends Controller
             'cancellation_reason' => ['required_if:status,dibatalkan', 'nullable', 'string'],
         ]);
 
-        DB::transaction(function () use ($order, $validated) {
+        $wasPaid = $order->payment_status === 'paid';
+
+        DB::transaction(function () use ($order, $validated, $wasPaid) {
             if ($validated['status'] === 'dibatalkan' && $order->status !== 'dibatalkan') {
                 foreach ($order->items as $item) {
                     if ($item->product_id) {
@@ -357,6 +359,9 @@ class SellerController extends Controller
 
             $order->update([
                 'status' => $validated['status'],
+                'payment_status' => ($validated['status'] === 'dibatalkan' && $wasPaid)
+                    ? 'refunded'
+                    : $order->payment_status,
                 'delivery_estimate' => $validated['delivery_estimate'] ?? $order->delivery_estimate,
                 'cancellation_reason' => $validated['cancellation_reason'] ?? $order->cancellation_reason,
                 'shipped_at' => $validated['status'] === 'dikirim'
@@ -379,6 +384,17 @@ class SellerController extends Controller
                 "Pesanan {$order->order_code} {$statusLabel}.",
                 ['order_id' => $order->id, 'status' => $validated['status']]
             );
+
+            if ($validated['status'] === 'dibatalkan' && $wasPaid) {
+                $formattedRefund = 'Rp '.number_format($order->total_price, 0, ',', '.');
+                $this->firebase->notifyUser(
+                    $order->buyer,
+                    'finance',
+                    'Pengembalian Dana Pembatalan',
+                    "Pesanan {$order->order_code} dibatalkan. Saldo {$formattedRefund} telah dikembalikan ke rekening/e-wallet Anda.",
+                    ['order_id' => $order->id, 'status' => 'dibatalkan', 'refund_amount' => $order->total_price]
+                );
+            }
         }
 
         return response()->json(['message' => 'Status pesanan diperbarui.', 'order' => $order->fresh()]);

@@ -151,17 +151,23 @@ class _PembatalanPesananScreenState extends State<PembatalanPesananScreen> {
     });
 
     try {
-      await ApiService.cancelOrder(widget.order.orderId!, reason: _selectedReason);
+      final res = await ApiService.cancelOrder(widget.order.orderId!, reason: _selectedReason);
       await OrderService.instance.syncFromApi();
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
         _currentStep = 2; // Pembatalan disetujui
       });
+      final refundMsg = res['refund_message']?.toString();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Color(0xFF01A852),
-          content: Text('Pembatalan disetujui! Stok produk telah dikembalikan.'),
+        SnackBar(
+          backgroundColor: const Color(0xFF01A852),
+          duration: const Duration(seconds: 4),
+          content: Text(
+            (refundMsg != null && refundMsg.isNotEmpty)
+                ? 'Pembatalan disetujui! $refundMsg'
+                : 'Pembatalan disetujui! Stok produk telah dikembalikan.',
+          ),
         ),
       );
     } catch (e) {

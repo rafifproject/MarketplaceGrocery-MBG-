@@ -447,7 +447,9 @@ class BuyerController extends Controller
             'cancellation_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        DB::transaction(function () use ($order, $validated) {
+        $wasPaid = $order->payment_status === 'paid';
+
+        DB::transaction(function () use ($order, $validated, $wasPaid) {
             foreach ($order->items as $item) {
                 if ($item->product_id) {
                     Product::where('id', $item->product_id)->increment('stock', $item->quantity);
@@ -456,10 +458,24 @@ class BuyerController extends Controller
 
             $order->update([
                 'status' => 'dibatalkan',
-                'payment_status' => $order->payment_status === 'paid' ? 'refunded' : $order->payment_status,
+                'payment_status' => $wasPaid ? 'refunded' : $order->payment_status,
                 'cancellation_reason' => $validated['cancellation_reason'] ?: 'Dibatalkan oleh pembeli',
             ]);
         });
+
+        $refundMessage = null;
+        if ($wasPaid) {
+            $formattedRefund = 'Rp '.number_format($order->total_price, 0, ',', '.');
+            $refundMessage = "Saldo {$formattedRefund} telah dikembalikan ke rekening/e-wallet Anda.";
+
+            $this->firebase->notifyUser(
+                $request->user(),
+                'finance',
+                'Pengembalian Dana Pembatalan',
+                "Pesanan {$order->order_code} dibatalkan. {$refundMessage}",
+                ['order_id' => $order->id, 'status' => 'dibatalkan', 'refund_amount' => $order->total_price]
+            );
+        }
 
         if ($order->store?->owner) {
             $this->firebase->notifyUser(
@@ -471,7 +487,12 @@ class BuyerController extends Controller
             );
         }
 
-        return response()->json(['message' => 'Pesanan berhasil dibatalkan.', 'order' => $order->fresh()]);
+        return response()->json([
+            'message' => 'Pesanan berhasil dibatalkan.',
+            'refunded' => $wasPaid,
+            'refund_message' => $refundMessage,
+            'order' => $order->fresh(),
+        ]);
     }
 
     public function submitReview(Request $request, int $orderId): JsonResponse
