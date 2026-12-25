@@ -520,6 +520,35 @@ class SellerController extends Controller
         return response()->json(['message' => 'Rekening berhasil ditambahkan.', 'bank_account' => $account], 201);
     }
 
+    public function updateBankAccount(Request $request, int $id): JsonResponse
+    {
+        $store = $this->getSellerStore($request);
+        $account = $store->bankAccounts()->findOrFail($id);
+
+        $validated = $request->validate([
+            'bank_name' => ['sometimes', 'string', 'max:100'],
+            'account_number' => ['sometimes', 'string', 'max:50'],
+            'account_holder' => ['sometimes', 'string', 'max:255'],
+            'is_primary' => ['sometimes', 'boolean'],
+        ]);
+
+        if (! empty($validated['is_primary'])) {
+            $store->bankAccounts()->where('id', '!=', $account->id)->update(['is_primary' => false]);
+        }
+
+        $account->update($validated);
+
+        return response()->json(['message' => 'Rekening berhasil diperbarui.', 'bank_account' => $account->fresh()]);
+    }
+
+    public function deleteBankAccount(Request $request, int $id): JsonResponse
+    {
+        $store = $this->getSellerStore($request);
+        $store->bankAccounts()->findOrFail($id)->delete();
+
+        return response()->json(['message' => 'Rekening berhasil dihapus.']);
+    }
+
     public function requestWithdrawal(Request $request): JsonResponse
     {
         $store = $this->getSellerStore($request);

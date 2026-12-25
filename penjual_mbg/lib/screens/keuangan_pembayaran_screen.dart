@@ -725,8 +725,9 @@ class _KeuanganPembayaranScreenState extends State<KeuanganPembayaranScreen> {
                     ),
                   ),
                   GestureDetector(
-                    onTap: () {
-                      Navigator.push(
+                    onTap: () async {
+                      final accountId = (acc['id'] as num?)?.toInt();
+                      final result = await Navigator.push<Map<String, dynamic>>(
                         context,
                         MaterialPageRoute(
                           builder: (_) => DetailRekeningScreen(
@@ -738,6 +739,45 @@ class _KeuanganPembayaranScreenState extends State<KeuanganPembayaranScreen> {
                           ),
                         ),
                       );
+                      if (result == null || !mounted || accountId == null) return;
+                      try {
+                        if (result['deleted'] == true) {
+                          await ApiService.deleteBankAccount(accountId);
+                          await _loadBankAccounts();
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(
+                              content: Text('$bankName berhasil dihapus!'),
+                              backgroundColor: const Color(0xFF00AA5B),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        } else {
+                          await ApiService.updateBankAccount(
+                            id: accountId,
+                            bankName: result['namaBank']?.toString(),
+                            accountNumber: result['nomorAkun']?.toString(),
+                            accountHolder: result['namaPemilik']?.toString(),
+                          );
+                          await _loadBankAccounts();
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Rekening berhasil diperbarui!'),
+                              backgroundColor: Color(0xFF00AA5B),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          SnackBar(
+                            content: Text('Gagal memproses rekening: ${e.toString().replaceFirst('Exception: ', '')}'),
+                            backgroundColor: Colors.redAccent,
+                          ),
+                        );
+                      }
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),

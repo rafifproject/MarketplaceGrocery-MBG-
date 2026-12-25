@@ -359,6 +359,32 @@ class ApiService {
     return _decodeResponse(res);
   }
 
+  static Future<Map<String, dynamic>> updateBankAccount({
+    required int id,
+    String? bankName,
+    String? accountNumber,
+    String? accountHolder,
+  }) async {
+    final res = await http.put(
+      Uri.parse('$baseUrl/seller/bank-accounts/$id'),
+      headers: await _headers(),
+      body: jsonEncode({
+        if (bankName != null) 'bank_name': bankName,
+        if (accountNumber != null) 'account_number': accountNumber,
+        if (accountHolder != null) 'account_holder': accountHolder,
+      }),
+    );
+    return _decodeResponse(res);
+  }
+
+  static Future<void> deleteBankAccount(int id) async {
+    final res = await http.delete(
+      Uri.parse('$baseUrl/seller/bank-accounts/$id'),
+      headers: await _headers(),
+    );
+    _decodeResponse(res);
+  }
+
   static Future<Map<String, dynamic>> requestWithdrawal({
     int? bankAccountId,
     String? bankName,

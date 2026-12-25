@@ -361,8 +361,12 @@ class _TokoMasRusdiScreenState extends State<TokoMasRusdiScreen> {
 
     final preset = StoreData.getStoreByName(widget.storeName);
     _storeName = widget.storeName ?? preset.name;
-    _storeHandle = widget.storeHandle ?? preset.handle;
-    _storeAvatar = widget.storeAvatar ?? preset.avatar;
+    final isCustomStore = _storeName.toLowerCase() != preset.name.toLowerCase();
+    _storeHandle = widget.storeHandle ??
+        (isCustomStore
+            ? '@${_storeName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')}'
+            : preset.handle);
+    _storeAvatar = widget.storeAvatar ?? (isCustomStore ? '' : preset.avatar);
     _followersCount = widget.followersCount ?? preset.followersCount;
     _allProducts = widget.products ?? preset.products;
     _loadStoreFromApi();
@@ -379,7 +383,13 @@ class _TokoMasRusdiScreenState extends State<TokoMasRusdiScreen> {
 
       if (matching.isEmpty || !mounted) return;
 
+      String? apiStoreAvatar;
       final mapped = matching.map<StoreProductItem>((p) {
+        final store = p['store'] as Map<String, dynamic>?;
+        final av = store?['avatar']?.toString().trim();
+        if (apiStoreAvatar == null && av != null && av.isNotEmpty) {
+          apiStoreAvatar = av;
+        }
         final fullName = (p['name'] ?? 'Produk').toString();
         final words = fullName.split(' ');
         final mid = (words.length / 2).ceil();
@@ -404,6 +414,9 @@ class _TokoMasRusdiScreenState extends State<TokoMasRusdiScreen> {
 
       setState(() {
         _allProducts = mapped;
+        if (_storeAvatar.isEmpty && apiStoreAvatar != null) {
+          _storeAvatar = apiStoreAvatar!;
+        }
       });
     } catch (_) {
       // Tetap gunakan data fallback jika offline
@@ -618,15 +631,16 @@ class _TokoMasRusdiScreenState extends State<TokoMasRusdiScreen> {
                                   border: Border.all(color: Colors.white, width: 2.0),
                                 ),
                                 child: ClipOval(
-                                  child: Image.asset(
-                                    _storeAvatar,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(
-                                      Icons.storefront_rounded,
-                                      color: Colors.white,
-                                      size: 30,
-                                    ),
-                                  ),
+                                  child: _storeAvatar.isNotEmpty
+                                      ? buildBeefImage(
+                                          _storeAvatar,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : const Icon(
+                                          Icons.storefront_rounded,
+                                          color: Colors.white,
+                                          size: 30,
+                                        ),
                                 ),
                               ),
 

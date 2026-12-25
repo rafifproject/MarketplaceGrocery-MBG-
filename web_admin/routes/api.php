@@ -84,6 +84,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('wallet', [SellerController::class, 'wallet']);
         Route::post('pin', [SellerController::class, 'setTransactionPin']);
         Route::post('bank-accounts', [SellerController::class, 'storeBankAccount']);
+        Route::put('bank-accounts/{id}', [SellerController::class, 'updateBankAccount']);
+        Route::delete('bank-accounts/{id}', [SellerController::class, 'deleteBankAccount']);
         Route::post('withdrawals', [SellerController::class, 'requestWithdrawal']);
 
         Route::get('notifications', [SellerController::class, 'notifications']);
