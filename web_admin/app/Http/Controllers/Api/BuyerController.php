@@ -433,6 +433,47 @@ class BuyerController extends Controller
         return response()->json(['message' => 'Pesanan selesai.', 'order' => $order->fresh()]);
     }
 
+    public function cancelOrder(Request $request, int $id): JsonResponse
+    {
+        $order = $request->user()->orders()->with(['items', 'store.owner'])->findOrFail($id);
+
+        if (! in_array($order->status, ['belum_bayar', 'belum_diproses', 'dikemas'], true)) {
+            return response()->json([
+                'message' => 'Pesanan yang sudah dikirim atau selesai tidak dapat dibatalkan.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'cancellation_reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($order, $validated) {
+            foreach ($order->items as $item) {
+                if ($item->product_id) {
+                    Product::where('id', $item->product_id)->increment('stock', $item->quantity);
+                }
+            }
+
+            $order->update([
+                'status' => 'dibatalkan',
+                'payment_status' => $order->payment_status === 'paid' ? 'refunded' : $order->payment_status,
+                'cancellation_reason' => $validated['cancellation_reason'] ?: 'Dibatalkan oleh pembeli',
+            ]);
+        });
+
+        if ($order->store?->owner) {
+            $this->firebase->notifyUser(
+                $order->store->owner,
+                'order',
+                'Pesanan Dibatalkan Pembeli',
+                "Pesanan {$order->order_code} telah dibatalkan oleh pembeli.",
+                ['order_id' => $order->id, 'status' => 'dibatalkan']
+            );
+        }
+
+        return response()->json(['message' => 'Pesanan berhasil dibatalkan.', 'order' => $order->fresh()]);
+    }
+
     public function submitReview(Request $request, int $orderId): JsonResponse
     {
         $order = $request->user()->orders()->findOrFail($orderId);

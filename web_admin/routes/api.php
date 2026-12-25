@@ -48,6 +48,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('orders/{id}', [BuyerController::class, 'orderDetail']);
         Route::post('orders/{id}/confirm-payment', [BuyerController::class, 'confirmPayment']);
         Route::post('orders/{id}/confirm-received', [BuyerController::class, 'confirmReceived']);
+        Route::post('orders/{id}/cancel', [BuyerController::class, 'cancelOrder']);
         Route::post('orders/{orderId}/reviews', [BuyerController::class, 'submitReview']);
         Route::post('reviews', [BuyerController::class, 'submitDirectReview']);
 

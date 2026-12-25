@@ -41,6 +41,11 @@ class RincianPesananScreen extends StatelessWidget {
 
                     // Card 3: No. Pesanan & Waktu
                     _buildCardInfoPesanan(),
+                    if (['belum_bayar', 'belum_diproses', 'dikemas'].contains(order?.rawStatus) &&
+                        order?.orderId != null) ...[
+                      const SizedBox(height: 18),
+                      _buildCancelOrderButton(context),
+                    ],
                     if (order?.rawStatus == 'dikirim' && order?.orderId != null) ...[
                       const SizedBox(height: 18),
                       _buildConfirmReceivedButton(context),
@@ -49,6 +54,115 @@ class RincianPesananScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCancelOrderButton(BuildContext context) {
+    bool isLoading = false;
+    return StatefulBuilder(
+      builder: (ctx, setBtnState) => SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: OutlinedButton.icon(
+          onPressed: isLoading
+              ? null
+              : () async {
+                  final reasonCtrl = TextEditingController();
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      title: const Text(
+                        'Batalkan Pesanan?',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+                      ),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Pesanan yang belum dikirim dapat dibatalkan. Stok produk akan dikembalikan otomatis.',
+                            style: TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.4),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: reasonCtrl,
+                            maxLines: 2,
+                            decoration: InputDecoration(
+                              hintText: 'Alasan pembatalan (opsional)',
+                              hintStyle: const TextStyle(fontSize: 13),
+                              filled: true,
+                              fillColor: const Color(0xFFF8FAFC),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dCtx, false),
+                          child: const Text('Kembali', style: TextStyle(color: Color(0xFF64748B))),
+                        ),
+                        ElevatedButton(
+                          onPressed: () => Navigator.pop(dCtx, true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFEF4444),
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Ya, Batalkan'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (ok != true || !ctx.mounted) return;
+                  setBtnState(() => isLoading = true);
+                  try {
+                    await ApiService.cancelOrder(order!.orderId!, reason: reasonCtrl.text);
+                    await OrderService.instance.syncFromApi();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        backgroundColor: Color(0xFFEF4444),
+                        content: Text('Pesanan berhasil dibatalkan.'),
+                      ),
+                    );
+                    Navigator.pop(context, true);
+                  } catch (e) {
+                    if (ctx.mounted) setBtnState(() => isLoading = false);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: Colors.redAccent,
+                        content: Text('Gagal membatalkan: ${e.toString().replaceFirst('Exception: ', '')}'),
+                      ),
+                    );
+                  }
+                },
+          icon: isLoading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFEF4444)),
+                )
+              : const Icon(Icons.cancel_outlined, color: Color(0xFFEF4444)),
+          label: Text(
+            isLoading ? 'Membatalkan...' : 'Batalkan Pesanan',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFFEF4444),
+            ),
+          ),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ),

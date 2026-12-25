@@ -371,6 +371,17 @@ class ApiService {
     _decodeResponse(res);
   }
 
+  static Future<void> cancelOrder(int orderId, {String? reason}) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/buyer/orders/$orderId/cancel'),
+      headers: await _headers(),
+      body: jsonEncode({
+        if (reason != null && reason.trim().isNotEmpty) 'cancellation_reason': reason.trim(),
+      }),
+    );
+    _decodeResponse(res);
+  }
+
   static Future<Map<String, dynamic>> submitReview({
     required String productName,
     required int rating,
