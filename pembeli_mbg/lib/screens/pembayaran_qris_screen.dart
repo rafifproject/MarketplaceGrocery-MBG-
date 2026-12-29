@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../services/cart_service.dart';
 import '../services/order_service.dart';
@@ -518,6 +519,41 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
 
           if (_activeOrderId != null) ...[
             const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () async {
+                if (_qrUrl != null && _qrUrl!.isNotEmpty) {
+                  await Clipboard.setData(ClipboardData(text: _qrUrl!));
+                }
+                final uri = Uri.parse('https://simulator.sandbox.midtrans.com');
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              },
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                width: double.infinity,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F382B),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.open_in_new_rounded, size: 18, color: Colors.white),
+                    SizedBox(width: 8),
+                    Text(
+                      'Bayar di Web Midtrans',
+                      style: TextStyle(
+                        fontSize: 14.0,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             GestureDetector(
               onTap: _handleCheckStatus,
               behavior: HitTestBehavior.opaque,

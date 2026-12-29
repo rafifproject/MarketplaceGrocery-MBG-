@@ -123,6 +123,21 @@ class MidtransService
                 'midtrans_qr_url' => $qrUrl,
             ]);
 
+            if ($order->buyer) {
+                $channelLabel = strtoupper($order->midtrans_payment_type);
+                $this->firebase->notifyUser(
+                    $order->buyer,
+                    'payment_pending',
+                    'Selesaikan Pembayaran',
+                    "Pesanan {$order->order_code} siap dibayar via {$channelLabel}. Buka halaman pembayaran untuk menyelesaikan.",
+                    [
+                        'order_id' => $order->id,
+                        'payment_url' => 'https://simulator.sandbox.midtrans.com',
+                        'qr_url' => $qrUrl,
+                    ]
+                );
+            }
+
             return [
                 'midtrans_order_id' => $midtransOrderId,
                 'payment_type' => $order->midtrans_payment_type,
@@ -174,6 +189,22 @@ class MidtransService
             'midtrans_bank' => $bank,
             'midtrans_va_number' => $vaNumber,
         ]);
+
+        if ($order->buyer) {
+            $bankLabel = strtoupper($bank);
+            $this->firebase->notifyUser(
+                $order->buyer,
+                'payment_pending',
+                'Selesaikan Pembayaran',
+                "Pesanan {$order->order_code} siap dibayar via {$bankLabel} VA ({$vaNumber}).",
+                [
+                    'order_id' => $order->id,
+                    'payment_url' => 'https://simulator.sandbox.midtrans.com',
+                    'va_number' => $vaNumber,
+                    'bank' => $bank,
+                ]
+            );
+        }
 
         return [
             'midtrans_order_id' => $midtransOrderId,

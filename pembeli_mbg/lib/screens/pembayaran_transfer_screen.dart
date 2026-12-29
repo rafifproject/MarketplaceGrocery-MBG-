@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../services/cart_service.dart';
 import '../services/order_service.dart';
@@ -258,6 +259,27 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
     Future.delayed(const Duration(seconds: 2), () {
       entry.remove();
     });
+  }
+
+  Future<void> _openMidtransSimulator() async {
+    final copyVal = (_midtransQrUrl != null && _midtransQrUrl!.isNotEmpty)
+        ? _midtransQrUrl!
+        : (_midtransVaNumber ?? widget.option.accountNumber).replaceAll(' ', '').replaceAll('-', '');
+    await Clipboard.setData(ClipboardData(text: copyVal));
+    if (mounted) {
+      final label = (_midtransQrUrl != null && _midtransQrUrl!.isNotEmpty)
+          ? 'URL QR'
+          : 'Nomor VA';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: brandGreen,
+          duration: const Duration(seconds: 2),
+          content: Text('$label disalin! Membuka Web Midtrans...'),
+        ),
+      );
+    }
+    final uri = Uri.parse('https://simulator.sandbox.midtrans.com');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _handleConfirmPayment() async {
@@ -929,31 +951,34 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
     if (opt.type == TransferType.bank) {
       if (tabIndex == 0) {
         // M-Banking
+        final activeVa = (_midtransVaNumber ?? opt.accountNumber).replaceAll(' ', '');
         return [
-          'Buka aplikasi Mobile Banking (${opt.name}) di ponsel Anda.',
+          'Buka aplikasi Mobile Banking ($_displayBankName) di ponsel Anda.',
           'Pilih menu "Transfer" lalu pilih "Virtual Account" atau "Antar Rekening".',
-          'Masukkan nomor rekening/VA: ${opt.accountNumber.replaceAll(' ', '')}',
+          'Masukkan nomor rekening/VA: $activeVa',
           'Periksa nominal transfer: ${_formatRupiah(widget.totalPayment)} dan pastikan nama penerima ${opt.accountHolder}.',
           'Masukkan PIN m-Banking Anda untuk menyelesaikan transaksi.',
           'Simpan bukti transfer dan tekan tombol "Saya Sudah Bayar" di bawah.',
         ];
       } else if (tabIndex == 1) {
         // ATM
+        final activeVa = (_midtransVaNumber ?? opt.accountNumber).replaceAll(' ', '');
         return [
           'Masukkan kartu ATM dan PIN Anda di mesin ATM.',
           'Pilih menu "Transaksi Lainnya" > "Transfer".',
           'Pilih ke Rekening Bank atau Virtual Account.',
-          'Masukkan nomor rekening tujuan: ${opt.accountNumber.replaceAll(' ', '')}',
+          'Masukkan nomor rekening tujuan: $activeVa',
           'Masukkan jumlah transfer tepat sebesar: ${_formatRupiah(widget.totalPayment)}',
           'Periksa detail pembayaran di layar dan tekan "Ya / Benar".',
           'Ambil struk transaksi sebagai bukti pembayaran.',
         ];
       } else {
         // Internet Banking
+        final activeVa = (_midtransVaNumber ?? opt.accountNumber).replaceAll(' ', '');
         return [
-          'Login ke portal Internet Banking ${opt.name} Anda.',
+          'Login ke portal Internet Banking $_displayBankName Anda.',
           'Pilih menu "Transfer Dana" > "Transfer ke Virtual Account".',
-          'Masukkan nomor Virtual Account: ${opt.accountNumber.replaceAll(' ', '')}',
+          'Masukkan nomor Virtual Account: $activeVa',
           'Pastikan rincian tagihan sudah sesuai dengan total pesanan.',
           'Masukkan otentikasi token / SMS OTP untuk memverifikasi pembayaran.',
           'Transaksi selesai, simpan bukti transfer.',
@@ -1008,16 +1033,16 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Tombol Utama: Saya Sudah Bayar
+          // Tombol Utama: Bayar di Simulator Midtrans (auto salin VA/URL)
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 46,
             child: ElevatedButton(
-              onPressed: _handleConfirmPayment,
+              onPressed: _openMidtransSimulator,
               style: ElevatedButton.styleFrom(
-                backgroundColor: brandGreen,
+                backgroundColor: const Color(0xFF0F382B),
                 foregroundColor: Colors.white,
-                elevation: 3,
+                elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1025,12 +1050,12 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.check_circle_outline_rounded, size: 20),
+                  Icon(Icons.open_in_new_rounded, size: 18),
                   SizedBox(width: 8),
                   Text(
-                    'Saya Sudah Bayar',
+                    'Bayar di Web Midtrans',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1041,25 +1066,33 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
 
           const SizedBox(height: 8),
 
-          // Tombol Kedua: Cek Status Pembayaran
+          // Tombol Kedua: Saya Sudah Bayar / Cek Status
           SizedBox(
             width: double.infinity,
-            height: 42,
-            child: OutlinedButton(
+            height: 44,
+            child: ElevatedButton(
               onPressed: _handleConfirmPayment,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: brandGreen,
-                side: const BorderSide(color: brandGreen, width: 1.2),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: brandGreen,
+                foregroundColor: Colors.white,
+                elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text(
-                'Cek Status Pembayaran',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.check_circle_outline_rounded, size: 19),
+                  SizedBox(width: 8),
+                  Text(
+                    'Saya Sudah Bayar / Cek Status',
+                    style: TextStyle(
+                      fontSize: 14.0,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
