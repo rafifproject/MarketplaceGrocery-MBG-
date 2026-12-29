@@ -46,14 +46,16 @@ class MidtransService
         $order->loadMissing('buyer', 'items');
         $channelNorm = strtolower(trim((string) $channel));
 
+        $isEwalletChannel = in_array($channelNorm, ['gopay', 'dana', 'ovo', 'shopeepay'], true);
+
         // Reuse existing Midtrans charge if already generated for the same payment method/channel
-        if ($order->payment_method === 'qris' && ! empty($order->midtrans_qr_url) && ! empty($order->midtrans_order_id)) {
+        if (($order->payment_method === 'qris' || $isEwalletChannel) && ! empty($order->midtrans_qr_url) && ! empty($order->midtrans_order_id)) {
             return [
                 'midtrans_order_id' => $order->midtrans_order_id,
-                'payment_type' => $order->midtrans_payment_type ?? 'qris',
+                'payment_type' => $order->midtrans_payment_type ?? ($isEwalletChannel ? 'gopay' : 'qris'),
                 'qr_url' => $order->midtrans_qr_url,
                 'va_number' => null,
-                'bank' => null,
+                'bank' => $order->midtrans_bank,
             ];
         }
 
@@ -79,9 +81,15 @@ class MidtransService
             'phone' => $order->buyer?->phone ?? '081234567890',
         ];
 
-        if ($order->payment_method === 'qris') {
+        if ($order->payment_method === 'qris' || $isEwalletChannel) {
+            $paymentType = match ($channelNorm) {
+                'gopay' => 'gopay',
+                'shopeepay' => 'shopeepay',
+                default => 'qris',
+            };
+
             $payload = [
-                'payment_type' => 'qris',
+                'payment_type' => $paymentType,
                 'transaction_details' => [
                     'order_id' => $midtransOrderId,
                     'gross_amount' => $grossAmount,
@@ -91,23 +99,27 @@ class MidtransService
 
             $res = $this->postCharge($payload);
 
-            // Fallback to gopay QRIS if merchant sandbox has gopay enabled instead of qris
-            if (($res['status_code'] ?? '') !== '201' && empty($res['actions'])) {
+            // Fallback to gopay if qris is not enabled in this merchant sandbox
+            if ($paymentType === 'qris' && ($res['status_code'] ?? '') !== '201' && empty($res['actions'])) {
                 $midtransOrderId = $order->order_code.'-G'.time();
                 $payload['payment_type'] = 'gopay';
                 $payload['transaction_details']['order_id'] = $midtransOrderId;
                 $res = $this->postCharge($payload);
             }
 
-            $qrUrl = collect($res['actions'] ?? [])->firstWhere('name', 'generate-qr-code')['url'] ?? null;
+            $actions = collect($res['actions'] ?? []);
+            $qrUrl = $actions->firstWhere('name', 'generate-qr-code')['url']
+                ?? $actions->firstWhere('name', 'deeplink-redirect')['url']
+                ?? null;
             if (! $qrUrl) {
-                throw new RuntimeException($res['status_message'] ?? 'Gagal membuat QRIS Midtrans.');
+                throw new RuntimeException($res['status_message'] ?? 'Gagal membuat pembayaran Midtrans.');
             }
 
             $order->update([
                 'midtrans_order_id' => $midtransOrderId,
                 'midtrans_transaction_id' => $res['transaction_id'] ?? null,
-                'midtrans_payment_type' => $res['payment_type'] ?? 'qris',
+                'midtrans_payment_type' => $res['payment_type'] ?? $paymentType,
+                'midtrans_bank' => $isEwalletChannel ? $channelNorm : null,
                 'midtrans_qr_url' => $qrUrl,
             ]);
 
@@ -116,7 +128,7 @@ class MidtransService
                 'payment_type' => $order->midtrans_payment_type,
                 'qr_url' => $qrUrl,
                 'va_number' => null,
-                'bank' => null,
+                'bank' => $order->midtrans_bank,
             ];
         }
 

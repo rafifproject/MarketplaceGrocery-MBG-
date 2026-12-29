@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../services/api_service.dart';
 import '../services/cart_service.dart';
 import '../services/order_service.dart';
+import 'pembeli_home_screen.dart';
 import 'pesanan_selesai_screen.dart';
 
 class PembayaranQrisScreen extends StatefulWidget {
@@ -30,41 +31,95 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
   bool _isDownloaded = false;
   bool _isLoading = false;
   bool _isCharging = false;
+  int? _activeOrderId;
   String? _qrUrl;
   String? _midtransOrderId;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
     _remainingSeconds = 299; // 04:59
+    _activeOrderId = widget.orderId;
     _startCountdown();
     _initMidtransQris();
   }
 
   Future<void> _initMidtransQris() async {
-    if (widget.orderId == null) return;
-    setState(() => _isCharging = true);
+    setState(() {
+      _isCharging = true;
+      _errorMessage = null;
+    });
+
+    if (_activeOrderId == null) {
+      await OrderService.instance.syncFromApi();
+      final list = OrderService.instance.orders.value;
+      OrderItemData? match;
+      if (widget.productTitle != null) {
+        match = list.cast<OrderItemData?>().firstWhere(
+              (o) =>
+                  o != null &&
+                  o.orderId != null &&
+                  o.categoryStatus == 'Belum Bayar' &&
+                  o.productTitle == widget.productTitle,
+              orElse: () => null,
+            );
+      }
+      match ??= list.cast<OrderItemData?>().firstWhere(
+            (o) =>
+                o != null &&
+                o.orderId != null &&
+                o.categoryStatus == 'Belum Bayar' &&
+                (o.paymentMethod ?? '').toUpperCase() == 'QRIS',
+            orElse: () => null,
+          );
+      _activeOrderId = match?.orderId;
+    }
+
+    if (_activeOrderId == null) {
+      if (mounted) {
+        setState(() {
+          _isCharging = false;
+          _errorMessage =
+              'Order ID belum tersedia. Pastikan pesanan berhasil dibuat di server.';
+        });
+      }
+      return;
+    }
+
     try {
-      final res = await ApiService.chargeMidtrans(widget.orderId!, channel: 'qris');
+      final res = await ApiService.chargeMidtrans(_activeOrderId!, channel: 'qris');
       if (!mounted) return;
       if (res['paid'] == true) {
         _onPaymentSettled();
         return;
       }
       final mid = res['midtrans'] as Map<String, dynamic>?;
+      final url = mid?['qr_url']?.toString();
+      if (url == null || url.isEmpty) {
+        setState(() {
+          _isCharging = false;
+          _errorMessage = 'URL QRIS dari Midtrans kosong.';
+        });
+        return;
+      }
       setState(() {
-        _qrUrl = mid?['qr_url']?.toString();
+        _qrUrl = url;
         _midtransOrderId = mid?['midtrans_order_id']?.toString();
         _isCharging = false;
       });
       _startPollingStatus();
     } catch (e) {
       if (mounted) {
-        setState(() => _isCharging = false);
+        final msg = e.toString().replaceFirst('Exception: ', '');
+        setState(() {
+          _isCharging = false;
+          _errorMessage = msg;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: Colors.redAccent,
-            content: Text('Midtrans QRIS gagal: ${e.toString().replaceFirst('Exception: ', '')}'),
+            content: Text('Midtrans QRIS gagal: $msg'),
           ),
         );
       }
@@ -74,9 +129,9 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
   void _startPollingStatus() {
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) async {
-      if (widget.orderId == null || !mounted) return;
+      if (_activeOrderId == null || !mounted) return;
       try {
-        final res = await ApiService.checkMidtransStatus(widget.orderId!);
+        final res = await ApiService.checkMidtransStatus(_activeOrderId!);
         if (res['paid'] == true && mounted) {
           _pollTimer?.cancel();
           _onPaymentSettled();
@@ -125,61 +180,100 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
     super.dispose();
   }
 
-  Future<void> _handleDownloadQr() async {
-    setState(() {
-      _isDownloaded = true;
-    });
-
-    if (widget.orderId != null) {
-      if (_qrUrl != null) {
-        await Clipboard.setData(ClipboardData(text: _qrUrl!));
+  Future<void> _handleCheckStatus() async {
+    if (_activeOrderId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('Order ID belum tersedia. Tap Muat Ulang QRIS.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final res = await ApiService.checkMidtransStatus(_activeOrderId!);
+      if (!mounted) return;
+      if (res['paid'] == true) {
+        await _onPaymentSettled();
+        return;
       }
-      setState(() => _isLoading = true);
-      try {
-        final res = await ApiService.checkMidtransStatus(widget.orderId!);
-        if (!mounted) return;
-        if (res['paid'] == true) {
-          await _onPaymentSettled();
-          return;
-        }
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFD97706),
+          duration: const Duration(seconds: 4),
+          content: Text(
+            'Status Midtrans: ${res['transaction_status'] ?? 'pending'}. Salin URL QRIS lalu bayar di simulator.sandbox.midtrans.com (menu QRIS).',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFF01A852),
-            duration: const Duration(seconds: 4),
-            content: Text(
-              _qrUrl != null
-                  ? 'URL QRIS disalin! Bayar via simulator.sandbox.midtrans.com (Order: ${_midtransOrderId ?? '-'}). Status otomatis dicek tiap 4 detik.'
-                  : 'Menunggu pembayaran QRIS terverifikasi Midtrans...',
-            ),
+            backgroundColor: Colors.redAccent,
+            content: Text('Gagal cek status: ${e.toString().replaceFirst('Exception: ', '')}'),
           ),
         );
-      } catch (_) {
-        if (mounted) setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleCopyQrUrl() async {
+    if (_qrUrl == null || _qrUrl!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('URL QRIS belum tersedia. Tunggu atau muat ulang QRIS.'),
+        ),
+      );
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: _qrUrl!));
+    if (!mounted) return;
+    setState(() => _isDownloaded = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF01A852),
+        duration: const Duration(seconds: 4),
+        content: Text(
+          'URL QRIS disalin! Tempel ke simulator.sandbox.midtrans.com (menu QRIS).',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleDownloadQr() async {
+    if (_qrUrl != null && _qrUrl!.isNotEmpty) {
+      await _handleCopyQrUrl();
+      if (_activeOrderId != null && mounted) {
+        try {
+          final res = await ApiService.checkMidtransStatus(_activeOrderId!);
+          if (res['paid'] == true && mounted) {
+            await _onPaymentSettled();
+          }
+        } catch (_) {}
       }
       return;
     }
 
-    // Fallback offline/tanpa orderId
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() => _isLoading = true);
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) {
-            if (widget.productTitle != null) {
-              OrderService.instance.markOrderAsPaid(widget.productTitle!);
-            }
-            CartService.instance.clearCart();
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const PesananSelesaiScreen(isCod: false),
-              ),
-            );
-          }
-        });
+    if (_activeOrderId != null) {
+      await _initMidtransQris();
+      if (_qrUrl != null && _qrUrl!.isNotEmpty) {
+        await _handleCopyQrUrl();
       }
-    });
+      return;
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: Colors.redAccent,
+        content: Text(_errorMessage ?? 'QRIS Midtrans belum siap. Silakan checkout ulang.'),
+      ),
+    );
   }
 
   @override
@@ -317,13 +411,82 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
                     color: Color(0xFF1E293B),
                   ),
                 ),
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _errorMessage!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12.0,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.redAccent,
+                    ),
+                  ),
+                ],
+                if (_midtransOrderId != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Midtrans ID: $_midtransOrderId',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF01A852),
+                    ),
+                  ),
+                ],
+                if (_qrUrl != null && _qrUrl!.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFD1D5DB)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _qrUrl!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Color(0xFF334155),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          onTap: _handleCopyQrUrl,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE6F7EE),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'Salin',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF01A852),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
 
-          const SizedBox(height: 36),
+          const SizedBox(height: 28),
 
-          // Tombol Hijau: "Download QR Code" dengan Peraturan Drop Shadow Figma
+          // Tombol Hijau: "Download / Salin URL QRIS"
           GestureDetector(
             onTap: _handleDownloadQr,
             behavior: HitTestBehavior.opaque,
@@ -342,9 +505,9 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
                   ),
                 ],
               ),
-              child: const Text(
-                'Download QR Code',
-                style: TextStyle(
+              child: Text(
+                _qrUrl == null ? 'Muat Ulang QRIS Midtrans' : 'Salin URL QRIS',
+                style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
@@ -352,6 +515,32 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
               ),
             ),
           ),
+
+          if (_activeOrderId != null) ...[
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: _handleCheckStatus,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                width: double.infinity,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF01A852), width: 1.5),
+                ),
+                child: const Text(
+                  'Cek Status Pembayaran',
+                  style: TextStyle(
+                    fontSize: 14.0,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF01A852),
+                  ),
+                ),
+              ),
+            ),
+          ],
 
           const SizedBox(height: 20),
         ],

@@ -1189,6 +1189,19 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
       }
 
       if (!mounted) return;
+      if (createdOrderId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 4),
+            content: Text(
+              OrderService.instance.lastCheckoutError ??
+                  'Gagal membuat pesanan di server. Pastikan sudah login & stok tersedia.',
+            ),
+          ),
+        );
+        return;
+      }
       if (_selectedPaymentIndex == 0) {
         Navigator.push(
           context,

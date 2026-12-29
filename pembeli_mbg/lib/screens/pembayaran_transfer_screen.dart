@@ -71,7 +71,37 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
   bool _isChargingVa = false;
   String? _midtransVaNumber;
   String? _midtransBank;
+  String? _midtransQrUrl;
+  String? _midtransPaymentType;
   int _selectedInstructionTab = 0;
+
+  String get _displayBankName {
+    if (_midtransQrUrl != null && _midtransQrUrl!.isNotEmpty) {
+      return widget.option.name;
+    }
+    final b = (_midtransBank ?? '').toLowerCase();
+    return switch (b) {
+      'bca' => 'BCA Virtual Account',
+      'bni' => 'BNI Virtual Account',
+      'bri' => 'BRI Virtual Account',
+      'permata' => 'Permata Virtual Account',
+      'cimb' => 'CIMB Niaga Virtual Account',
+      'bsi' => 'BSI Virtual Account',
+      _ => widget.option.name,
+    };
+  }
+
+  String get _displaySubName {
+    if (_midtransQrUrl != null && _midtransQrUrl!.isNotEmpty) {
+      final pType = (_midtransPaymentType ?? 'qris').toUpperCase();
+      return 'E-Wallet Midtrans ($pType)';
+    }
+    final b = (_midtransBank ?? '').toLowerCase();
+    if (b.isNotEmpty && b != widget.option.id.toLowerCase()) {
+      return 'Dialihkan ke $_displayBankName (Sandbox Midtrans)';
+    }
+    return widget.option.subName;
+  }
 
   @override
   void initState() {
@@ -99,6 +129,8 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
       setState(() {
         _midtransVaNumber = mid?['va_number']?.toString();
         _midtransBank = mid?['bank']?.toString();
+        _midtransQrUrl = mid?['qr_url']?.toString();
+        _midtransPaymentType = mid?['payment_type']?.toString();
         _isChargingVa = false;
       });
       _pollTimer?.cancel();
@@ -494,7 +526,7 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      opt.name,
+                      _displayBankName,
                       style: const TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
@@ -502,7 +534,7 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
                       ),
                     ),
                     Text(
-                      opt.subName,
+                      _displaySubName,
                       style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFF64748B),
@@ -535,74 +567,156 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
             child: Divider(color: Color(0xFFF1F5F9), thickness: 1.2),
           ),
 
-          // Label Nomor
-          Text(
-            _midtransBank != null
-                ? 'Virtual Account Midtrans (${_midtransBank!.toUpperCase()})'
-                : (isBank ? 'Nomor Rekening / Virtual Account' : 'Nomor Akun / Handphone E-Wallet'),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF64748B),
+          if (_midtransQrUrl != null && _midtransQrUrl!.isNotEmpty) ...[
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  _midtransQrUrl!,
+                  width: 180,
+                  height: 180,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.qr_code_2_rounded,
+                    size: 160,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
+            const SizedBox(height: 12),
+            Text(
+              _midtransPaymentType == 'gopay'
+                  ? 'URL QR GoPay Midtrans (simulator.sandbox.midtrans.com → menu GoPay)'
+                  : 'URL QRIS E-Wallet Midtrans (simulator.sandbox.midtrans.com → menu QRIS)',
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(
+                      _midtransQrUrl!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => _copyToClipboard(_midtransQrUrl!, 'URL QR E-Wallet'),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFA7F3D0), width: 1),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.copy_rounded, size: 14, color: brandGreen),
+                        SizedBox(width: 5),
+                        Text(
+                          'Salin',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: brandGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            // Label Nomor
+            Text(
+              _midtransBank != null
+                  ? 'Virtual Account Midtrans (${_midtransBank!.toUpperCase()})'
+                  : (isBank ? 'Nomor Rekening / Virtual Account' : 'Nomor Akun / Handphone E-Wallet'),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 6),
 
-          // Nomor & Tombol Salin
-          Row(
-            children: [
-              Expanded(
-                child: _isChargingVa
-                    ? const Align(
-                        alignment: Alignment.centerLeft,
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: brandGreen),
+            // Nomor & Tombol Salin
+            Row(
+              children: [
+                Expanded(
+                  child: _isChargingVa
+                      ? const Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: brandGreen),
+                          ),
+                        )
+                      : Text(
+                          _midtransVaNumber ?? opt.accountNumber,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
-                      )
-                    : Text(
-                        _midtransVaNumber ?? opt.accountNumber,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-              ),
-              GestureDetector(
-                onTap: () => _copyToClipboard(
-                  (_midtransVaNumber ?? opt.accountNumber).replaceAll(' ', '').replaceAll('-', ''),
-                  'Nomor rekening',
                 ),
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFA7F3D0), width: 1),
+                GestureDetector(
+                  onTap: () => _copyToClipboard(
+                    (_midtransVaNumber ?? opt.accountNumber).replaceAll(' ', '').replaceAll('-', ''),
+                    'Nomor rekening',
                   ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.copy_rounded, size: 14, color: brandGreen),
-                      SizedBox(width: 5),
-                      Text(
-                        'Salin',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: brandGreen,
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFA7F3D0), width: 1),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.copy_rounded, size: 14, color: brandGreen),
+                        SizedBox(width: 5),
+                        Text(
+                          'Salin',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: brandGreen,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
 
           const SizedBox(height: 12),
 

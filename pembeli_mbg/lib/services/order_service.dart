@@ -9,6 +9,7 @@ class OrderService {
   final Map<String, int> _orderIdsByProduct = {};
   String? _lastCheckoutProduct;
   DateTime? _lastCheckoutAt;
+  String? lastCheckoutError;
 
   Future<void> syncFromApi() async {
     try {
@@ -145,8 +146,24 @@ class OrderService {
       return 'Rp$buf';
     };
 
-    // Hapus jika sudah ada item pending sebelumnya dari toko yang sama
+    lastCheckoutError = null;
+
+    // Cek apakah sudah ada item pending sebelumnya dengan orderId valid
     final currentList = List<OrderItemData>.from(orders.value);
+    final existingPendingItem = currentList.cast<OrderItemData?>().firstWhere(
+          (o) => o != null && o.productTitle == productTitle && o.categoryStatus == 'Belum Bayar' && o.orderId != null,
+          orElse: () => null,
+        );
+    final isDuplicateBurst = _lastCheckoutProduct == productTitle &&
+        _lastCheckoutAt != null &&
+        DateTime.now().difference(_lastCheckoutAt!).inSeconds < 5;
+    if (existingPendingItem != null) {
+      return existingPendingItem.orderId;
+    }
+    if (isDuplicateBurst && _orderIdsByProduct[productTitle] != null) {
+      return _orderIdsByProduct[productTitle];
+    }
+
     currentList.removeWhere((item) =>
         item.categoryStatus == 'Belum Bayar' && item.productTitle == productTitle);
 
@@ -166,17 +183,6 @@ class OrderService {
       statusColor: const Color(0xFFEA580C), // Warna Oranye Menunggu
       categoryStatus: 'Belum Bayar',
     );
-
-    final existingPendingItem = currentList.cast<OrderItemData?>().firstWhere(
-          (o) => o != null && o.productTitle == productTitle && o.categoryStatus == 'Belum Bayar',
-          orElse: () => null,
-        );
-    final isDuplicateBurst = _lastCheckoutProduct == productTitle &&
-        _lastCheckoutAt != null &&
-        DateTime.now().difference(_lastCheckoutAt!).inSeconds < 5;
-    if (existingPendingItem != null || isDuplicateBurst) {
-      return existingPendingItem?.orderId ?? _orderIdsByProduct[productTitle];
-    }
 
     _lastCheckoutProduct = productTitle;
     _lastCheckoutAt = DateTime.now();
@@ -200,7 +206,9 @@ class OrderService {
           return id;
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      lastCheckoutError = e.toString().replaceFirst('Exception: ', '');
+    }
     return null;
   }
 

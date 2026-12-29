@@ -8,6 +8,7 @@ import 'konfirmasi_pesanan_screen.dart';
 import 'informasi_order_screen.dart';
 import 'rincian_pesanan_screen.dart';
 import 'nilai_pesanan_screen.dart';
+import 'pembayaran_qris_screen.dart';
 import 'pembayaran_transfer_screen.dart';
 import '../services/api_service.dart';
 import '../services/order_service.dart';
@@ -1192,28 +1193,42 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                         }
                       }
                     } else if (item.storeAction == 'Bayar') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => PembayaranTransferScreen(
-                            orderId: item.orderId,
-                            totalPayment: int.tryParse(item.totalPrice.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
-                            storeName: item.storeName,
-                            productTitle: item.productTitle,
-                            productImage: item.productImage,
-                            option: const TransferOption(
-                              id: 'bsi',
-                              name: 'BSI (Bank Syariah Indonesia)',
-                              subName: 'Verifikasi Otomatis',
-                              type: TransferType.bank,
-                              accountNumber: '7123 4567 8901',
-                              accountHolder: 'PT MY BIG GROCERY INDONESIA',
-                              brandColor: Color(0xFF00A39D),
-                              icon: Icons.account_balance_rounded,
+                      final totalInt = int.tryParse(item.totalPrice.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                      if ((item.paymentMethod ?? '').toUpperCase() == 'QRIS') {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => PembayaranQrisScreen(
+                              orderId: item.orderId,
+                              totalPayment: totalInt,
+                              productTitle: item.productTitle,
                             ),
                           ),
-                        ),
-                      );
+                        );
+                      } else {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => PembayaranTransferScreen(
+                              orderId: item.orderId,
+                              totalPayment: totalInt,
+                              storeName: item.storeName,
+                              productTitle: item.productTitle,
+                              productImage: item.productImage,
+                              option: const TransferOption(
+                                id: 'bsi',
+                                name: 'BSI (Bank Syariah Indonesia)',
+                                subName: 'Verifikasi Otomatis',
+                                type: TransferType.bank,
+                                accountNumber: '7123 4567 8901',
+                                accountHolder: 'PT MY BIG GROCERY INDONESIA',
+                                brandColor: Color(0xFF00A39D),
+                                icon: Icons.account_balance_rounded,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
                     }
                   },
                   behavior: HitTestBehavior.opaque,
