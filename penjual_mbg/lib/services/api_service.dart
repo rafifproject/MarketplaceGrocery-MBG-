@@ -293,6 +293,28 @@ class ApiService {
     return _decodeResponse(res);
   }
 
+  static Future<Map<String, dynamic>> updateProduct(
+    int productId, {
+    int? stock,
+    int? price,
+    String? name,
+    String? description,
+    bool? isActive,
+  }) async {
+    final res = await http.put(
+      Uri.parse('$baseUrl/seller/products/$productId'),
+      headers: await _headers(),
+      body: jsonEncode({
+        if (stock != null) 'stock': stock,
+        if (price != null) 'price': price,
+        if (name != null) 'name': name,
+        if (description != null) 'description': description,
+        if (isActive != null) 'is_active': isActive,
+      }),
+    );
+    return _decodeResponse(res);
+  }
+
   // --- Pesanan ---
   static Future<List<dynamic>> getOrders({String? status}) async {
     final uri = Uri.parse(

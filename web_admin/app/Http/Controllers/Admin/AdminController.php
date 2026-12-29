@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\Withdrawal;
 use App\Services\FirebaseService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -309,5 +310,194 @@ class AdminController extends Controller
         Product::where('id', $productId)->update(['rating' => round($avg, 2)]);
 
         return back()->with('success', 'Ulasan berhasil dihapus dan rating produk diperbarui.');
+    }
+
+    public function storeRevenue(Request $request): View
+    {
+        $period = in_array($request->query('period'), ['daily', 'monthly', 'yearly'], true)
+            ? (string) $request->query('period')
+            : 'daily';
+        $storeId = $request->filled('store_id') ? (int) $request->query('store_id') : null;
+
+        $payload = $this->buildStoreRevenuePayload($period, $storeId);
+
+        return view('admin.store-revenue', [
+            'initialData' => $payload,
+            'period' => $period,
+            'selectedStoreId' => $storeId,
+        ]);
+    }
+
+    public function storeRevenueData(Request $request): JsonResponse
+    {
+        $period = in_array($request->query('period'), ['daily', 'monthly', 'yearly'], true)
+            ? (string) $request->query('period')
+            : 'daily';
+        $storeId = $request->filled('store_id') ? (int) $request->query('store_id') : null;
+
+        return response()->json($this->buildStoreRevenuePayload($period, $storeId));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildStoreRevenuePayload(string $period, ?int $storeId): array
+    {
+        $tz = 'Asia/Jakarta';
+        $nowWib = now($tz);
+        $monthsId = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+        ];
+        $palette = ['#8B5CF6', '#EC4899', '#10B981', '#F59E0B', '#06B6D4', '#3B82F6', '#EF4444', '#6366F1'];
+
+        $stores = Store::with(['owner:id,name,email', 'wallet:id,store_id,balance'])
+            ->orderBy('id')
+            ->get();
+
+        $completedOrders = Order::where('status', 'selesai')
+            ->get(['id', 'store_id', 'total_price', 'completed_at', 'updated_at', 'created_at']);
+
+        $activeCounts = Order::whereIn('status', ['belum_bayar', 'belum_diproses', 'dikemas', 'dikirim'])
+            ->select('store_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('store_id')
+            ->pluck('total', 'store_id');
+
+        $ordersByStore = $completedOrders->groupBy('store_id');
+
+        $allStoreRows = $stores->map(function (Store $store, int $idx) use ($ordersByStore, $activeCounts, $nowWib, $tz, $palette) {
+            $storeOrders = $ordersByStore->get($store->id, collect());
+            $totalRev = (int) $storeOrders->sum('total_price');
+            $monthRev = (int) $storeOrders->filter(function (Order $order) use ($nowWib, $tz) {
+                $dt = ($order->completed_at ?? $order->updated_at ?? $order->created_at)?->copy()->setTimezone($tz);
+
+                return $dt && $dt->year === $nowWib->year && $dt->month === $nowWib->month;
+            })->sum('total_price');
+            $todayRev = (int) $storeOrders->filter(function (Order $order) use ($nowWib, $tz) {
+                $dt = ($order->completed_at ?? $order->updated_at ?? $order->created_at)?->copy()->setTimezone($tz);
+
+                return $dt && $dt->isSameDay($nowWib);
+            })->sum('total_price');
+
+            return [
+                'id' => $store->id,
+                'name' => $store->name,
+                'email' => $store->owner?->email ?? '-',
+                'is_verified' => (bool) $store->is_verified,
+                'completed_orders' => $storeOrders->count(),
+                'active_orders' => (int) ($activeCounts[$store->id] ?? 0),
+                'month_revenue' => $monthRev,
+                'today_revenue' => $todayRev,
+                'wallet_balance' => (int) ($store->wallet?->balance ?? 0),
+                'total_revenue' => $totalRev,
+                'color' => $palette[$idx % count($palette)],
+            ];
+        })->sort(function (array $a, array $b) {
+            return [$b['total_revenue'], $b['completed_orders'], $a['name']]
+                <=> [$a['total_revenue'], $a['completed_orders'], $b['name']];
+        })->values();
+
+        $grandTotalRevenue = (int) $allStoreRows->sum('total_revenue');
+
+        $allStoreRows = $allStoreRows->map(function (array $row, int $rank) use ($grandTotalRevenue) {
+            $row['rank'] = $rank + 1;
+            $row['contribution'] = $grandTotalRevenue > 0
+                ? round(($row['total_revenue'] / $grandTotalRevenue) * 100, 1)
+                : 0.0;
+
+            return $row;
+        });
+
+        $filteredRows = $storeId
+            ? $allStoreRows->where('id', $storeId)->values()
+            : $allStoreRows;
+
+        $selectedStoreName = $storeId
+            ? ($allStoreRows->firstWhere('id', $storeId)['name'] ?? 'Semua Toko')
+            : 'Semua Toko';
+
+        $topStore = $allStoreRows->first();
+
+        // Build time buckets
+        $buckets = [];
+        if ($period === 'monthly') {
+            for ($i = 11; $i >= 0; $i--) {
+                $dt = $nowWib->copy()->startOfMonth()->subMonths($i);
+                $buckets[] = [
+                    'key' => $dt->format('Y-m'),
+                    'label' => $monthsId[$dt->month].' '.$dt->format('y'),
+                ];
+            }
+        } elseif ($period === 'yearly') {
+            for ($i = 4; $i >= 0; $i--) {
+                $year = $nowWib->year - $i;
+                $buckets[] = [
+                    'key' => (string) $year,
+                    'label' => (string) $year,
+                ];
+            }
+        } else {
+            for ($i = 6; $i >= 0; $i--) {
+                $dt = $nowWib->copy()->subDays($i);
+                $buckets[] = [
+                    'key' => $dt->format('Y-m-d'),
+                    'label' => $dt->day.' '.$monthsId[$dt->month],
+                ];
+            }
+        }
+
+        $series = $filteredRows->map(function (array $row) use ($ordersByStore, $buckets, $period, $tz) {
+            $storeOrders = $ordersByStore->get($row['id'], collect());
+            $grouped = [];
+            foreach ($storeOrders as $order) {
+                $dt = ($order->completed_at ?? $order->updated_at ?? $order->created_at)?->copy()->setTimezone($tz);
+                if (! $dt) {
+                    continue;
+                }
+                $key = match ($period) {
+                    'monthly' => $dt->format('Y-m'),
+                    'yearly' => (string) $dt->year,
+                    default => $dt->format('Y-m-d'),
+                };
+                $grouped[$key] = ($grouped[$key] ?? 0) + (int) $order->total_price;
+            }
+
+            $data = array_map(fn (array $b) => (int) ($grouped[$b['key']] ?? 0), $buckets);
+
+            return [
+                'store_id' => $row['id'],
+                'label' => $row['name'],
+                'color' => $row['color'],
+                'data' => $data,
+            ];
+        })->values();
+
+        return [
+            'updated_at' => $nowWib->format('d/m/Y H:i:s').' WIB',
+            'period' => $period,
+            'selected_store_id' => $storeId,
+            'selected_store_name' => $selectedStoreName,
+            'summary' => [
+                'total_revenue' => (int) $filteredRows->sum('total_revenue'),
+                'today_revenue' => (int) $filteredRows->sum('today_revenue'),
+                'completed_orders' => (int) $filteredRows->sum('completed_orders'),
+                'total_stores' => $stores->count(),
+                'top_store_name' => $topStore['name'] ?? '-',
+                'top_store_revenue' => (int) ($topStore['total_revenue'] ?? 0),
+            ],
+            'labels' => array_column($buckets, 'label'),
+            'series' => $series,
+            'comparison' => $allStoreRows->map(fn (array $r) => [
+                'name' => $r['name'],
+                'revenue' => $r['total_revenue'],
+                'color' => $r['color'],
+            ])->values(),
+            'stores_dropdown' => $stores->map(fn (Store $s) => [
+                'id' => $s->id,
+                'name' => $s->name,
+            ])->values(),
+            'table' => $filteredRows->values(),
+        ];
     }
 }

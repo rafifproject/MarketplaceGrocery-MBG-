@@ -60,6 +60,7 @@
                         ['route' => 'admin.users', 'params' => [], 'label' => 'Semua Users', 'active' => request()->routeIs('admin.users') && !request('role')],
                         ['route' => 'admin.users', 'params' => ['role' => 'pembeli'], 'label' => 'Pembeli', 'active' => request()->routeIs('admin.users') && request('role') === 'pembeli'],
                         ['route' => 'admin.stores', 'params' => [], 'label' => 'Toko Penjual', 'active' => request()->routeIs('admin.stores')],
+                        ['route' => 'admin.store-revenue', 'params' => [], 'label' => 'Pendapatan Toko', 'active' => request()->routeIs('admin.store-revenue')],
                         ['route' => 'admin.categories', 'params' => [], 'label' => 'Kategori', 'active' => request()->routeIs('admin.categories')],
                         ['route' => 'admin.products', 'params' => [], 'label' => 'Produk', 'active' => request()->routeIs('admin.products')],
                         ['route' => 'admin.orders', 'params' => [], 'label' => 'Pesanan', 'active' => request()->routeIs('admin.orders')],

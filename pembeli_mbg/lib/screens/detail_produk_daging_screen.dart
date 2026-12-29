@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../widgets/mbg_background.dart';
+import '../services/api_service.dart';
 import '../services/cart_service.dart';
 import 'chat_detail_screen.dart';
 import 'keranjang_screen.dart';
@@ -21,6 +22,8 @@ class DetailProdukDagingScreen extends StatefulWidget {
   final bool hasStore;
   final String? storeName;
   final String? storeImage;
+  final int? productId;
+  final int? productStock;
 
   const DetailProdukDagingScreen({
     super.key,
@@ -37,6 +40,8 @@ class DetailProdukDagingScreen extends StatefulWidget {
     this.hasStore = true,
     this.storeName,
     this.storeImage,
+    this.productId,
+    this.productStock,
   });
 
   static const brandThemeGreen = Color(0xFF7BB87B);
@@ -47,6 +52,7 @@ class DetailProdukDagingScreen extends StatefulWidget {
 
 class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
   late bool _isFollowed;
+  int? _liveStock;
 
   static const brandThemeGreen = DetailProdukDagingScreen.brandThemeGreen;
 
@@ -258,6 +264,44 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
   void initState() {
     super.initState();
     _isFollowed = widget.isStoreFollowed ?? true;
+    _liveStock = widget.productStock;
+    _fetchLiveStock();
+  }
+
+  Future<void> _fetchLiveStock() async {
+    final cleanName = (widget.productName ?? '').replaceAll('\n', ' ').trim();
+    if (cleanName.isEmpty && widget.productId == null) return;
+    try {
+      final list = await ApiService.getProducts(
+        search: cleanName.isNotEmpty ? cleanName : null,
+      );
+      if (!mounted || list.isEmpty) return;
+
+      Map<String, dynamic>? matched;
+      for (final raw in list) {
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw);
+        if (widget.productId != null && (item['id'] as num?)?.toInt() == widget.productId) {
+          matched = item;
+          break;
+        }
+        final itemName = (item['name'] ?? '').toString().trim().toLowerCase();
+        final store = item['store'] is Map ? Map<String, dynamic>.from(item['store'] as Map) : <String, dynamic>{};
+        final itemStore = (store['name'] ?? '').toString().trim().toLowerCase();
+        final targetStore = (widget.storeName ?? '').trim().toLowerCase();
+        if (itemName == cleanName.toLowerCase() &&
+            (targetStore.isEmpty || itemStore == targetStore)) {
+          matched = item;
+          break;
+        }
+      }
+      matched ??= list.first is Map ? Map<String, dynamic>.from(list.first as Map) : null;
+      if (matched != null && mounted) {
+        setState(() {
+          _liveStock = (matched!['stock'] as num?)?.toInt() ?? 0;
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -970,7 +1014,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
   // Modal 1: Gambar 2 - Alur Tekan Keranjang di samping Chat
   void _showAddToCartSheet(BuildContext context) {
     int quantity = 0;
-    const maxStock = 20;
+    final maxStock = _liveStock ?? widget.productStock ?? 0;
 
     showModalBottomSheet(
       context: context,
@@ -1025,12 +1069,14 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Text(
-                            'Stok : 20',
+                          Text(
+                            _liveStock == null && widget.productStock == null
+                                ? 'Stok : memuat...'
+                                : (maxStock > 0 ? 'Stok : $maxStock' : 'Stok : Habis'),
                             style: TextStyle(
                               fontSize: 10.5,
-                              fontWeight: FontWeight.w500,
-                              color: Color(0xFF64748B),
+                              fontWeight: maxStock > 0 ? FontWeight.w500 : FontWeight.w700,
+                              color: maxStock > 0 ? const Color(0xFF64748B) : Colors.redAccent,
                             ),
                           ),
                         ],
@@ -1242,7 +1288,7 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
   // Modal 2: Gambar 3 - Alur Tekan "Pesan sekarang"
   void _showPesanSekarangSheet(BuildContext context) {
     int quantity = 0;
-    const maxStock = 20;
+    final maxStock = _liveStock ?? widget.productStock ?? 0;
 
     showModalBottomSheet(
       context: context,
@@ -1298,12 +1344,14 @@ class _DetailProdukDagingScreenState extends State<DetailProdukDagingScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
-                            'Stok : 20',
+                          Text(
+                            _liveStock == null && widget.productStock == null
+                                ? 'Stok : memuat...'
+                                : (maxStock > 0 ? 'Stok : $maxStock' : 'Stok : Habis'),
                             style: TextStyle(
                               fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: Color(0xFF64748B),
+                              fontWeight: maxStock > 0 ? FontWeight.w500 : FontWeight.w700,
+                              color: maxStock > 0 ? const Color(0xFF64748B) : Colors.redAccent,
                             ),
                           ),
                         ],

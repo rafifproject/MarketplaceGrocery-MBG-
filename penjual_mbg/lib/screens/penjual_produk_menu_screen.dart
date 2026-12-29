@@ -811,6 +811,8 @@ class _PenjualProdukMenuScreenState extends State<PenjualProdukMenuScreen> {
     );
 
     if (newStock != null && mounted) {
+      final previousStock = item['stock'];
+      final productId = (item['id'] as num?)?.toInt();
       setState(() {
         item['stock'] = newStock;
         item['stockPcs'] = newStock;
@@ -820,6 +822,31 @@ class _PenjualProdukMenuScreenState extends State<PenjualProdukMenuScreen> {
           '${item['titleLine1']} ${item['titleLine2']} ${item['titleLine3'] ?? ''}'
               .trim();
 
+      if (productId != null) {
+        try {
+          await ApiService.updateProduct(productId, stock: newStock);
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            item['stock'] = previousStock;
+            item['stockPcs'] = previousStock;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Gagal menyimpan stok ke server: ${e.toString().replaceFirst('Exception: ', '')}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+          return;
+        }
+      }
+
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

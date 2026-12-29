@@ -18,6 +18,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/stores', [AdminController::class, 'stores'])->name('stores');
     Route::post('/stores/{id}/toggle-verify', [AdminController::class, 'toggleStoreVerify'])->name('stores.verify');
+    Route::get('/store-revenue', [AdminController::class, 'storeRevenue'])->name('store-revenue');
+    Route::get('/store-revenue/data', [AdminController::class, 'storeRevenueData'])->name('store-revenue.data');
 
     Route::get('/categories', [AdminController::class, 'categories'])->name('categories');
     Route::post('/categories', [AdminController::class, 'storeCategory'])->name('categories.store');
