@@ -127,7 +127,7 @@ class MidtransService
                 $channelLabel = strtoupper($order->midtrans_payment_type);
                 $this->firebase->notifyUser(
                     $order->buyer,
-                    'payment_pending',
+                    'order',
                     'Selesaikan Pembayaran',
                     "Pesanan {$order->order_code} siap dibayar via {$channelLabel}. Buka halaman pembayaran untuk menyelesaikan.",
                     [
@@ -194,7 +194,7 @@ class MidtransService
             $bankLabel = strtoupper($bank);
             $this->firebase->notifyUser(
                 $order->buyer,
-                'payment_pending',
+                'order',
                 'Selesaikan Pembayaran',
                 "Pesanan {$order->order_code} siap dibayar via {$bankLabel} VA ({$vaNumber}).",
                 [
