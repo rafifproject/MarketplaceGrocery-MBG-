@@ -116,15 +116,19 @@
                                 @endif
                             </td>
                             <td class="px-5 py-4 text-right whitespace-nowrap space-x-1.5">
+                                @php
+                                    $editPayload = [
+                                        'id' => $promo->id,
+                                        'title' => $promo->title,
+                                        'description' => $promo->description ?? '',
+                                        'image' => ($isAsset || \Illuminate\Support\Str::startsWith($promo->image, 'http')) ? $promo->image : '',
+                                        'sort_order' => $promo->sort_order,
+                                        'is_active' => (bool) $promo->is_active,
+                                    ];
+                                @endphp
                                 <button type="button"
-                                        onclick='openEditPromo(@json([
-                                            "id" => $promo->id,
-                                            "title" => $promo->title,
-                                            "description" => $promo->description ?? "",
-                                            "image" => $isAsset || \Illuminate\Support\Str::startsWith($promo->image, "http") ? $promo->image : "",
-                                            "sort_order" => $promo->sort_order,
-                                            "is_active" => (bool) $promo->is_active,
-                                        ]))'
+                                        data-promo="{{ json_encode($editPayload) }}"
+                                        onclick="openEditPromo(JSON.parse(this.dataset.promo))"
                                         class="px-3.5 py-1.5 rounded-full bg-[#0EA5E9]/10 text-[#0284C7] dark:text-[#38BDF8] hover:bg-[#0EA5E9] hover:text-white text-xs font-semibold transition">
                                     Edit
                                 </button>
