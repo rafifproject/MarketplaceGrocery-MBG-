@@ -1169,13 +1169,14 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
     );
   }
 
-  void _onLanjutkanPesanan() {
+  Future<void> _onLanjutkanPesanan() async {
     // Jika metode pembayaran yang dipilih adalah QRIS (index 0) atau Transfer (index 2),
     // buat pesanan berstatus belum_bayar (belum masuk ke penjual sebelum dibayar).
     if (_selectedPaymentIndex == 0 || _selectedPaymentIndex == 2) {
+      int? createdOrderId;
       if (_checkoutItems.isNotEmpty) {
         final firstItem = _checkoutItems.first;
-        OrderService.instance.addPendingTransferOrder(
+        createdOrderId = await OrderService.instance.addPendingTransferOrder(
           storeName: firstItem.storeName,
           productTitle: firstItem.productTitle,
           productImage: firstItem.productImage,
@@ -1187,11 +1188,13 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
         );
       }
 
+      if (!mounted) return;
       if (_selectedPaymentIndex == 0) {
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => PembayaranQrisScreen(
+              orderId: createdOrderId,
               totalPayment: _totalPayment,
               productTitle: _checkoutItems.isNotEmpty ? _checkoutItems.first.productTitle : null,
             ),
@@ -1205,6 +1208,7 @@ class _KonfirmasiPesananScreenState extends State<KonfirmasiPesananScreen> {
         context,
         MaterialPageRoute(
           builder: (context) => PembayaranTransferScreen(
+            orderId: createdOrderId,
             totalPayment: _totalPayment,
             option: _currentTransferOption,
             storeName: firstItem.storeName,

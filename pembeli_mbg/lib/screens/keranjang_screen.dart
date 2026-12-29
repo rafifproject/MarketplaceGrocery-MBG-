@@ -1160,13 +1160,25 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                         try {
                           await ApiService.confirmReceived(item.orderId!);
                           await OrderService.instance.syncFromApi();
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                backgroundColor: Color(0xFF01A852),
-                                content: Text('Pesanan selesai! Terima kasih telah berbelanja.'),
+                          if (!mounted) return;
+                          final rated = await Navigator.push<bool>(
+                            this.context,
+                            MaterialPageRoute(
+                              builder: (_) => NilaiPesananScreen(
+                                orderId: item.orderId,
+                                productId: item.productId,
+                                productName: item.productTitle,
+                                productPrice: item.price,
+                                productImage: item.productImage,
+                                isFromConfirmReceived: true,
                               ),
-                            );
+                            ),
+                          );
+                          if (!mounted) return;
+                          if (rated == true) {
+                            setState(() {
+                              _selectedOrderTabIndex = 4; // Tab 'Selesai'
+                            });
                           }
                         } catch (e) {
                           if (mounted) {

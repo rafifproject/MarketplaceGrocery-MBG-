@@ -300,12 +300,25 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
       await ApiService.confirmReceived(item.orderId!);
       await OrderService.instance.syncFromApi();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Color(0xFF01A852),
-          content: Text('Pesanan selesai! Terima kasih telah berbelanja.'),
+      final rated = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (context) => NilaiPesananScreen(
+            orderId: item.orderId,
+            productId: item.productId,
+            productName: item.productTitle,
+            productPrice: item.price,
+            productImage: item.productImage,
+            isFromConfirmReceived: true,
+          ),
         ),
       );
+      if (!mounted) return;
+      if (rated == true) {
+        setState(() {
+          _selectedOrderTabIndex = 4; // Tab 'Selesai'
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

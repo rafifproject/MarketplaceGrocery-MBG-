@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../services/order_service.dart';
 import '../widgets/mbg_background.dart';
 import 'informasi_order_screen.dart';
+import 'nilai_pesanan_screen.dart';
 import 'pembatalan_pesanan_screen.dart';
 import 'pembeli_home_screen.dart';
 
@@ -140,13 +141,21 @@ class RincianPesananScreen extends StatelessWidget {
                     await ApiService.confirmReceived(order!.orderId!);
                     await OrderService.instance.syncFromApi();
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        backgroundColor: Color(0xFF01A852),
-                        content: Text('Pesanan selesai! Dana telah diteruskan ke penjual.'),
+                    final rated = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => NilaiPesananScreen(
+                          orderId: order!.orderId,
+                          productId: order!.productId,
+                          productName: order!.productTitle,
+                          productPrice: order!.price,
+                          productImage: order!.productImage,
+                          isFromConfirmReceived: true,
+                        ),
                       ),
                     );
-                    Navigator.pop(context, true);
+                    if (!context.mounted) return;
+                    Navigator.pop(context, rated == true);
                   } catch (e) {
                     if (ctx.mounted) setBtnState(() => isLoading = false);
                     if (!context.mounted) return;

@@ -15,6 +15,7 @@ use App\Models\Product;
 use App\Models\Review;
 use App\Models\Store;
 use App\Services\FirebaseService;
+use App\Services\MidtransService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -418,6 +419,74 @@ class BuyerController extends Controller
         }
 
         return response()->json(['message' => 'Pembayaran dikonfirmasi.', 'order' => $order->fresh()]);
+    }
+
+    public function chargeMidtrans(Request $request, int $id): JsonResponse
+    {
+        $order = $request->user()->orders()->findOrFail($id);
+
+        if ($order->payment_status === 'paid') {
+            return response()->json([
+                'paid' => true,
+                'midtrans' => [
+                    'midtrans_order_id' => $order->midtrans_order_id,
+                    'payment_type' => $order->midtrans_payment_type,
+                    'qr_url' => $order->midtrans_qr_url,
+                    'va_number' => $order->midtrans_va_number,
+                    'bank' => $order->midtrans_bank,
+                ],
+                'order' => $order,
+            ]);
+        }
+
+        $validated = $request->validate([
+            'channel' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        try {
+            $midtransData = app(MidtransService::class)->chargeOrder($order, $validated['channel'] ?? null);
+
+            return response()->json([
+                'paid' => false,
+                'midtrans' => $midtransData,
+                'order' => $order->fresh(),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    public function checkMidtransStatus(Request $request, int $id): JsonResponse
+    {
+        $order = $request->user()->orders()->findOrFail($id);
+
+        if ($order->payment_status === 'paid') {
+            return response()->json([
+                'paid' => true,
+                'transaction_status' => 'settlement',
+                'order' => $order,
+            ]);
+        }
+
+        if (! $order->midtrans_order_id) {
+            return response()->json([
+                'paid' => false,
+                'transaction_status' => 'pending',
+                'order' => $order,
+            ]);
+        }
+
+        $midtrans = app(MidtransService::class);
+        $statusPayload = $midtrans->checkStatus($order->midtrans_order_id);
+        $fresh = $midtrans->applyTransactionStatus($order, $statusPayload);
+
+        return response()->json([
+            'paid' => $fresh->payment_status === 'paid',
+            'transaction_status' => $statusPayload['transaction_status'] ?? 'pending',
+            'order' => $fresh,
+        ]);
     }
 
     public function confirmReceived(Request $request, int $id): JsonResponse

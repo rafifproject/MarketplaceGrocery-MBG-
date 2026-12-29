@@ -12,6 +12,7 @@ class NilaiPesananScreen extends StatefulWidget {
   final String? productPrice;
   final String? productImage;
   final Map<String, dynamic>? existingReview;
+  final bool isFromConfirmReceived;
 
   const NilaiPesananScreen({
     super.key,
@@ -21,6 +22,7 @@ class NilaiPesananScreen extends StatefulWidget {
     this.productPrice,
     this.productImage,
     this.existingReview,
+    this.isFromConfirmReceived = false,
   });
 
   @override
@@ -141,6 +143,13 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
         }
       });
       _showSuccessBubble();
+      if (widget.isFromConfirmReceived) {
+        Future.delayed(const Duration(milliseconds: 1400), () {
+          if (mounted) {
+            Navigator.pop(context, true);
+          }
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
@@ -590,9 +599,71 @@ class _NilaiPesananScreenState extends State<NilaiPesananScreen> {
     return fallback();
   }
 
-  /// Tombol Bawah "Kirim Penilaian" / "Kembali"
+  /// Tombol Bawah "Kirim Penilaian" / "Batalkan Penilaian & Lanjut Penilaian" / "Kembali"
   Widget _buildBottomButton() {
     final isGreen = _isSubmitted || _isFormFilled;
+
+    if (widget.isFromConfirmReceived && !_isSubmitted) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: _isSubmitting ? null : () => Navigator.pop(context, false),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF94A3B8), width: 1.4),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text(
+                    'Batalkan Penilaian',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SizedBox(
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: (isGreen && !_isSubmitting) ? _handleKirimPenilaian : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isGreen ? const Color(0xFF86BA86) : const Color(0xFFA3A3A3),
+                    disabledBackgroundColor: const Color(0xFFA3A3A3),
+                    foregroundColor: const Color(0xFF1E2022),
+                    elevation: 3,
+                    shadowColor: Colors.black26,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    _isSubmitting ? 'Mengirim...' : 'Lanjut Penilaian',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1E2022),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),

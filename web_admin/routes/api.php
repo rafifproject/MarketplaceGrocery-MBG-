@@ -2,8 +2,12 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BuyerController;
+use App\Http\Controllers\Api\MidtransController;
 use App\Http\Controllers\Api\SellerController;
 use Illuminate\Support\Facades\Route;
+
+// Webhook Publik Midtrans
+Route::post('midtrans/notification', [MidtransController::class, 'notification']);
 
 // Auth Publik (Pembeli & Penjual)
 Route::prefix('auth')->group(function () {
@@ -47,6 +51,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('orders', [BuyerController::class, 'orders']);
         Route::get('orders/{id}', [BuyerController::class, 'orderDetail']);
         Route::post('orders/{id}/confirm-payment', [BuyerController::class, 'confirmPayment']);
+        Route::post('orders/{id}/midtrans-charge', [BuyerController::class, 'chargeMidtrans']);
+        Route::get('orders/{id}/payment-status', [BuyerController::class, 'checkMidtransStatus']);
         Route::post('orders/{id}/confirm-received', [BuyerController::class, 'confirmReceived']);
         Route::post('orders/{id}/cancel', [BuyerController::class, 'cancelOrder']);
         Route::post('orders/{orderId}/reviews', [BuyerController::class, 'submitReview']);

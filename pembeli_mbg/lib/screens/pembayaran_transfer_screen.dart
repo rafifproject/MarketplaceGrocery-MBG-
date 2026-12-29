@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/api_service.dart';
 import '../services/cart_service.dart';
 import '../services/order_service.dart';
 import 'pesanan_selesai_screen.dart';
@@ -65,7 +66,11 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
 
   late int _remainingSeconds;
   Timer? _countdownTimer;
+  Timer? _pollTimer;
   bool _isVerifying = false;
+  bool _isChargingVa = false;
+  String? _midtransVaNumber;
+  String? _midtransBank;
   int _selectedInstructionTab = 0;
 
   @override
@@ -74,6 +79,55 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
     // 24 jam countdown = 86399 detik
     _remainingSeconds = 86399;
     _startTimer();
+    _initMidtransVa();
+  }
+
+  Future<void> _initMidtransVa() async {
+    if (widget.orderId == null) return;
+    setState(() => _isChargingVa = true);
+    try {
+      final res = await ApiService.chargeMidtrans(
+        widget.orderId!,
+        channel: widget.option.id,
+      );
+      if (!mounted) return;
+      if (res['paid'] == true) {
+        await _onPaymentConfirmed();
+        return;
+      }
+      final mid = res['midtrans'] as Map<String, dynamic>?;
+      setState(() {
+        _midtransVaNumber = mid?['va_number']?.toString();
+        _midtransBank = mid?['bank']?.toString();
+        _isChargingVa = false;
+      });
+      _pollTimer?.cancel();
+      _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+        if (widget.orderId == null || !mounted) return;
+        try {
+          final statusRes = await ApiService.checkMidtransStatus(widget.orderId!);
+          if (statusRes['paid'] == true && mounted) {
+            _pollTimer?.cancel();
+            await _onPaymentConfirmed();
+          }
+        } catch (_) {}
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isChargingVa = false);
+    }
+  }
+
+  Future<void> _onPaymentConfirmed() async {
+    _pollTimer?.cancel();
+    await OrderService.instance.syncFromApi();
+    CartService.instance.clearCart();
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const PesananSelesaiScreen(isCod: false),
+      ),
+    );
   }
 
   void _startTimer() {
@@ -93,6 +147,7 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _pollTimer?.cancel();
     super.dispose();
   }
 
@@ -165,22 +220,51 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
     });
   }
 
-  void _handleConfirmPayment() {
+  Future<void> _handleConfirmPayment() async {
+    if (_isVerifying) return;
     setState(() {
       _isVerifying = true;
     });
 
-    // Simulasi verifikasi transaksi pembayaran
-    Future.delayed(const Duration(milliseconds: 1800), () {
+    if (widget.orderId != null) {
+      try {
+        final res = await ApiService.checkMidtransStatus(widget.orderId!);
+        if (!mounted) return;
+        setState(() => _isVerifying = false);
+        if (res['paid'] == true) {
+          await _onPaymentConfirmed();
+          return;
+        }
+        final vaShown = _midtransVaNumber ?? widget.option.accountNumber;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFEA580C),
+            duration: const Duration(seconds: 4),
+            content: Text(
+              'Status Midtrans: ${res['transaction_status'] ?? 'pending'}. Silakan bayar VA $vaShown di simulator.sandbox.midtrans.com',
+            ),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isVerifying = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.redAccent,
+            content: Text('Gagal cek status Midtrans: ${e.toString().replaceFirst('Exception: ', '')}'),
+          ),
+        );
+      }
+      return;
+    }
+
+    // Fallback jika offline/tanpa orderId
+    Future.delayed(const Duration(milliseconds: 1200), () {
       if (!mounted) return;
       setState(() {
         _isVerifying = false;
       });
-
-      // Update status pesanan di riwayat menjadi Dikemas & konfirmasi ke server
       OrderService.instance.markOrderAsPaid(widget.productTitle, orderId: widget.orderId);
-
-      // Clear keranjang dan arahkan ke halaman Pesanan Selesai
       CartService.instance.clearCart();
       Navigator.pushReplacement(
         context,
@@ -445,7 +529,9 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
 
           // Label Nomor
           Text(
-            isBank ? 'Nomor Rekening / Virtual Account' : 'Nomor Akun / Handphone E-Wallet',
+            _midtransBank != null
+                ? 'Virtual Account Midtrans (${_midtransBank!.toUpperCase()})'
+                : (isBank ? 'Nomor Rekening / Virtual Account' : 'Nomor Akun / Handphone E-Wallet'),
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
@@ -458,18 +544,30 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  opt.accountNumber,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
+                child: _isChargingVa
+                    ? const Align(
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: brandGreen),
+                        ),
+                      )
+                    : Text(
+                        _midtransVaNumber ?? opt.accountNumber,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
               ),
               GestureDetector(
-                onTap: () => _copyToClipboard(opt.accountNumber.replaceAll(' ', '').replaceAll('-', ''), 'Nomor rekening'),
+                onTap: () => _copyToClipboard(
+                  (_midtransVaNumber ?? opt.accountNumber).replaceAll(' ', '').replaceAll('-', ''),
+                  'Nomor rekening',
+                ),
                 behavior: HitTestBehavior.opaque,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),

@@ -125,7 +125,7 @@ class OrderService {
   final ValueNotifier<List<OrderItemData>> orders = ValueNotifier<List<OrderItemData>>([]);
 
   // Tambahkan pesanan yang sedang menunggu pembayaran transfer (Status: Belum Dibayar)
-  void addPendingTransferOrder({
+  Future<int?> addPendingTransferOrder({
     required String storeName,
     required String productTitle,
     required String productImage,
@@ -134,7 +134,7 @@ class OrderService {
     required int totalPayment,
     required TransferOption option,
     String paymentMethod = 'transfer',
-  }) {
+  }) async {
     final formatPrice = (int val) {
       final s = val.toString();
       final buf = StringBuffer();
@@ -173,28 +173,32 @@ class OrderService {
     final isDuplicateBurst = _lastCheckoutProduct == productTitle &&
         _lastCheckoutAt != null &&
         DateTime.now().difference(_lastCheckoutAt!).inSeconds < 5;
-    if (alreadyPending || isDuplicateBurst) return;
+    if (alreadyPending || isDuplicateBurst) return _orderIdsByProduct[productTitle];
 
     _lastCheckoutProduct = productTitle;
     _lastCheckoutAt = DateTime.now();
 
     currentList.insert(0, pendingItem);
     orders.value = currentList;
-    ApiService.checkout(
-      paymentMethod: paymentMethod,
-      totalPrice: totalPayment,
-      items: [
-        {'product_name': productTitle, 'quantity': quantity},
-      ],
-    ).then((res) {
+    try {
+      final res = await ApiService.checkout(
+        paymentMethod: paymentMethod,
+        totalPrice: totalPayment,
+        items: [
+          {'product_name': productTitle, 'quantity': quantity},
+        ],
+      );
       final list = res['orders'] as List<dynamic>?;
       if (list != null && list.isNotEmpty) {
         final id = (list.first['id'] as num?)?.toInt();
         if (id != null) {
           _orderIdsByProduct[productTitle] = id;
+          await syncFromApi();
+          return id;
         }
       }
-    }).catchError((_) {});
+    } catch (_) {}
+    return null;
   }
 
   Future<void> addCodOrder({

@@ -1,15 +1,19 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../services/api_service.dart';
 import '../services/cart_service.dart';
 import '../services/order_service.dart';
 import 'pesanan_selesai_screen.dart';
 
 class PembayaranQrisScreen extends StatefulWidget {
+  final int? orderId;
   final int totalPayment;
   final String? productTitle;
 
   const PembayaranQrisScreen({
     super.key,
+    this.orderId,
     required this.totalPayment,
     this.productTitle,
   });
@@ -19,21 +23,71 @@ class PembayaranQrisScreen extends StatefulWidget {
 }
 
 class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
-  // Timer mundur countdown (dimulai dari 4 menit 59 detik = 299 detik)
   late int _remainingSeconds;
   Timer? _countdownTimer;
+  Timer? _pollTimer;
 
-  // State apakah tombol "Download QR Code" sudah ditekan
   bool _isDownloaded = false;
-
-  // State loading verifikasi pembayaran (Sesuai Gambar 3)
   bool _isLoading = false;
+  bool _isCharging = false;
+  String? _qrUrl;
+  String? _midtransOrderId;
 
   @override
   void initState() {
     super.initState();
     _remainingSeconds = 299; // 04:59
     _startCountdown();
+    _initMidtransQris();
+  }
+
+  Future<void> _initMidtransQris() async {
+    if (widget.orderId == null) return;
+    setState(() => _isCharging = true);
+    try {
+      final res = await ApiService.chargeMidtrans(widget.orderId!, channel: 'qris');
+      if (!mounted) return;
+      if (res['paid'] == true) {
+        _onPaymentSettled();
+        return;
+      }
+      final mid = res['midtrans'] as Map<String, dynamic>?;
+      setState(() {
+        _qrUrl = mid?['qr_url']?.toString();
+        _midtransOrderId = mid?['midtrans_order_id']?.toString();
+        _isCharging = false;
+      });
+      _startPollingStatus();
+    } catch (_) {
+      if (mounted) setState(() => _isCharging = false);
+    }
+  }
+
+  void _startPollingStatus() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) async {
+      if (widget.orderId == null || !mounted) return;
+      try {
+        final res = await ApiService.checkMidtransStatus(widget.orderId!);
+        if (res['paid'] == true && mounted) {
+          _pollTimer?.cancel();
+          _onPaymentSettled();
+        }
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _onPaymentSettled() async {
+    _pollTimer?.cancel();
+    await OrderService.instance.syncFromApi();
+    CartService.instance.clearCart();
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const PesananSelesaiScreen(isCod: false),
+      ),
+    );
   }
 
   void _startCountdown() {
@@ -59,23 +113,49 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _pollTimer?.cancel();
     super.dispose();
   }
 
-  void _handleDownloadQr() {
+  Future<void> _handleDownloadQr() async {
     setState(() {
       _isDownloaded = true;
     });
 
-    // Simulasi alur otomatis: Setelah QR didownload dan discan,
-    // tampilkan layar loading spinner (Gambar 3), lalu berhasil dan menuju halaman Order (Dikemas)
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) {
-        setState(() {
-          _isLoading = true;
-        });
+    if (widget.orderId != null) {
+      if (_qrUrl != null) {
+        await Clipboard.setData(ClipboardData(text: _qrUrl!));
+      }
+      setState(() => _isLoading = true);
+      try {
+        final res = await ApiService.checkMidtransStatus(widget.orderId!);
+        if (!mounted) return;
+        if (res['paid'] == true) {
+          await _onPaymentSettled();
+          return;
+        }
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFF01A852),
+            duration: const Duration(seconds: 4),
+            content: Text(
+              _qrUrl != null
+                  ? 'URL QRIS disalin! Bayar via simulator.sandbox.midtrans.com (Order: ${_midtransOrderId ?? '-'}). Status otomatis dicek tiap 4 detik.'
+                  : 'Menunggu pembayaran QRIS terverifikasi Midtrans...',
+            ),
+          ),
+        );
+      } catch (_) {
+        if (mounted) setState(() => _isLoading = false);
+      }
+      return;
+    }
 
-        // Simulasi verifikasi sukses pembayaran QRIS
+    // Fallback offline/tanpa orderId
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() => _isLoading = true);
         Future.delayed(const Duration(seconds: 2), () {
           if (mounted) {
             if (widget.productTitle != null) {
@@ -179,15 +259,29 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
-                      'assets/images/qris_code.png',
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const Icon(
-                        Icons.qr_code_2_rounded,
-                        size: 200,
-                        color: Colors.black,
-                      ),
-                    ),
+                    child: _isCharging
+                        ? const Center(
+                            child: CircularProgressIndicator(color: Color(0xFF01A852)),
+                          )
+                        : (_qrUrl != null && _qrUrl!.isNotEmpty)
+                            ? Image.network(
+                                _qrUrl!,
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) => const Icon(
+                                  Icons.qr_code_2_rounded,
+                                  size: 200,
+                                  color: Colors.black,
+                                ),
+                              )
+                            : Image.asset(
+                                'assets/images/qris_code.png',
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) => const Icon(
+                                  Icons.qr_code_2_rounded,
+                                  size: 200,
+                                  color: Colors.black,
+                                ),
+                              ),
                   ),
                 ),
 

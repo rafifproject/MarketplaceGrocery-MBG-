@@ -362,6 +362,25 @@ class ApiService {
     _decodeResponse(res);
   }
 
+  static Future<Map<String, dynamic>> chargeMidtrans(int orderId, {String? channel}) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/buyer/orders/$orderId/midtrans-charge'),
+      headers: await _headers(),
+      body: jsonEncode({
+        if (channel != null && channel.isNotEmpty) 'channel': channel,
+      }),
+    );
+    return _decodeResponse(res);
+  }
+
+  static Future<Map<String, dynamic>> checkMidtransStatus(int orderId) async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/buyer/orders/$orderId/payment-status'),
+      headers: await _headers(),
+    );
+    return _decodeResponse(res);
+  }
+
   static Future<void> confirmReceived(int orderId) async {
     final res = await http.post(
       Uri.parse('$baseUrl/buyer/orders/$orderId/confirm-received'),
