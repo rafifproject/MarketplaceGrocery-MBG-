@@ -167,13 +167,16 @@ class OrderService {
       categoryStatus: 'Belum Bayar',
     );
 
-    final alreadyPending = currentList.any(
-      (o) => o.productTitle == productTitle && o.categoryStatus == 'Belum Bayar',
-    );
+    final existingPendingItem = currentList.cast<OrderItemData?>().firstWhere(
+          (o) => o != null && o.productTitle == productTitle && o.categoryStatus == 'Belum Bayar',
+          orElse: () => null,
+        );
     final isDuplicateBurst = _lastCheckoutProduct == productTitle &&
         _lastCheckoutAt != null &&
         DateTime.now().difference(_lastCheckoutAt!).inSeconds < 5;
-    if (alreadyPending || isDuplicateBurst) return _orderIdsByProduct[productTitle];
+    if (existingPendingItem != null || isDuplicateBurst) {
+      return existingPendingItem?.orderId ?? _orderIdsByProduct[productTitle];
+    }
 
     _lastCheckoutProduct = productTitle;
     _lastCheckoutAt = DateTime.now();

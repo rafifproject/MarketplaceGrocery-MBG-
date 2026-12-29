@@ -58,8 +58,16 @@ class _PembayaranQrisScreenState extends State<PembayaranQrisScreen> {
         _isCharging = false;
       });
       _startPollingStatus();
-    } catch (_) {
-      if (mounted) setState(() => _isCharging = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isCharging = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.redAccent,
+            content: Text('Midtrans QRIS gagal: ${e.toString().replaceFirst('Exception: ', '')}'),
+          ),
+        );
+      }
     }
   }
 

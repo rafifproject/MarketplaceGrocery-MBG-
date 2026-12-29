@@ -139,6 +139,18 @@ class MidtransService
             ?? $res['permata_va_number']
             ?? null;
 
+        // Fallback to BCA VA if selected bank (e.g. bsi) is not enabled in this Sandbox merchant
+        if (! $vaNumber && $bank !== 'bca') {
+            $bank = 'bca';
+            $midtransOrderId = $order->order_code.'-B'.time();
+            $payload['transaction_details']['order_id'] = $midtransOrderId;
+            $payload['bank_transfer']['bank'] = 'bca';
+            $res = $this->postCharge($payload);
+            $vaNumber = $res['va_numbers'][0]['va_number']
+                ?? $res['permata_va_number']
+                ?? null;
+        }
+
         if (! $vaNumber) {
             throw new RuntimeException($res['status_message'] ?? 'Gagal membuat Virtual Account Midtrans.');
         }
@@ -182,11 +194,12 @@ class MidtransService
     private function mapBankChannel(string $channel): string
     {
         return match (true) {
+            str_contains($channel, 'bsi') => 'bsi',
             str_contains($channel, 'bni') => 'bni',
             str_contains($channel, 'bri') => 'bri',
             str_contains($channel, 'cimb') => 'cimb',
             str_contains($channel, 'permata') => 'permata',
-            default => 'bca', // BCA VA works cleanly in Midtrans Sandbox for BSI/DANA/OVO/fallback
+            default => 'bca',
         };
     }
 

@@ -112,8 +112,16 @@ class _PembayaranTransferScreenState extends State<PembayaranTransferScreen> {
           }
         } catch (_) {}
       });
-    } catch (_) {
-      if (mounted) setState(() => _isChargingVa = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isChargingVa = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.redAccent,
+            content: Text('Midtrans VA gagal: ${e.toString().replaceFirst('Exception: ', '')}'),
+          ),
+        );
+      }
     }
   }
 
