@@ -477,6 +477,15 @@ class ApiService {
     return (data['reviews'] as List<dynamic>?) ?? [];
   }
 
+  static Future<List<dynamic>> getPromos() async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/promos'),
+      headers: await _headers(withAuth: false),
+    );
+    final data = _decodeResponse(res);
+    return (data['promos'] as List<dynamic>?) ?? [];
+  }
+
   static Future<void> replyReview({
     required int reviewId,
     required String reply,

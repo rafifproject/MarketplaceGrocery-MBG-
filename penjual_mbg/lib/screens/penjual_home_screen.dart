@@ -35,6 +35,14 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
   List<Map<String, dynamic>> _topProducts = [];
   int _topProductIndex = 0;
   Timer? _topProductTimer;
+  List<String> _promoBanners = [
+    'assets/images/banner_promo_green.png',
+    'assets/images/banner_promo_blue.png',
+  ];
+  int _currentPromoIndex = 0;
+  Timer? _promoBannerTimer;
+  Timer? _promoSyncTimer;
+  final PageController _promoPageController = PageController();
   Map<String, dynamic> _salesChart = {};
   String _chartPeriod = 'harian';
   int? _selectedBarIndex;
@@ -43,11 +51,30 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
   void initState() {
     super.initState();
     _loadAllData();
+    _promoSyncTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      _loadPromos();
+    });
+    _promoBannerTimer = Timer.periodic(const Duration(milliseconds: 3500), (_) {
+      if (!mounted || _promoBanners.length <= 1) return;
+      final next = (_currentPromoIndex + 1) % _promoBanners.length;
+      if (_promoPageController.hasClients) {
+        _promoPageController.animateToPage(
+          next,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeInOut,
+        );
+      } else {
+        setState(() => _currentPromoIndex = next);
+      }
+    });
   }
 
   @override
   void dispose() {
     _topProductTimer?.cancel();
+    _promoBannerTimer?.cancel();
+    _promoSyncTimer?.cancel();
+    _promoPageController.dispose();
     super.dispose();
   }
 
@@ -68,7 +95,108 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
       _loadDashboard(),
       _loadIncomingOrders(),
       _loadStoreProfile(),
+      _loadPromos(),
     ]);
+  }
+
+  Future<void> _loadPromos() async {
+    try {
+      final raw = await ApiService.getPromos();
+      if (!mounted || raw.isEmpty) return;
+      final urls = raw
+          .map((e) => (e is Map ? (e['image'] ?? '').toString().trim() : ''))
+          .where((s) => s.isNotEmpty)
+          .toList();
+      if (urls.isEmpty) return;
+      final changed = urls.length != _promoBanners.length ||
+          List.generate(urls.length, (i) => urls[i] != _promoBanners[i]).any((b) => b);
+      if (changed) {
+        setState(() {
+          _promoBanners = urls;
+          if (_currentPromoIndex >= _promoBanners.length) {
+            _currentPromoIndex = 0;
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Widget _buildPromoBannerImage(String raw) {
+    final trimmed = raw.trim();
+    Widget fallback() => Container(
+          color: const Color(0xFFE2F5EA),
+          alignment: Alignment.center,
+          child: const Icon(Icons.local_offer_rounded, color: brandGreen, size: 32),
+        );
+    if (trimmed.startsWith('data:image')) {
+      final commaIdx = trimmed.indexOf(',');
+      if (commaIdx != -1) {
+        try {
+          final bytes = base64Decode(trimmed.substring(commaIdx + 1));
+          return Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => fallback(),
+          );
+        } catch (_) {
+          return fallback();
+        }
+      }
+    }
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return Image.network(
+        trimmed,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    }
+    return Image.asset(
+      trimmed,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => fallback(),
+    );
+  }
+
+  Widget _buildPromoBannerSection() {
+    if (_promoBanners.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: AspectRatio(
+            aspectRatio: 336 / 106,
+            child: PageView.builder(
+              controller: _promoPageController,
+              itemCount: _promoBanners.length,
+              onPageChanged: (index) {
+                if (mounted) {
+                  setState(() => _currentPromoIndex = index);
+                }
+              },
+              itemBuilder: (context, index) => _buildPromoBannerImage(_promoBanners[index]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(_promoBanners.length, (index) {
+            final isActive = index == _currentPromoIndex;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: isActive ? 16 : 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: isActive ? brandGreen : const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            );
+          }),
+        ),
+      ],
+    );
   }
 
   Future<void> _loadDashboard() async {
@@ -352,6 +480,10 @@ class _PenjualHomeScreenState extends State<PenjualHomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 0. Banner Promo Realtime (Dari Web Admin)
+            _buildPromoBannerSection(),
+            const SizedBox(height: 16),
+
             // 1. Total Pendapatan Card (Green Gradient + Money Pattern)
             _buildTotalPendapatanCard(),
             const SizedBox(height: 18),

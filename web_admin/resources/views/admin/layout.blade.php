@@ -62,6 +62,7 @@
                         ['route' => 'admin.stores', 'params' => [], 'label' => 'Toko Penjual', 'active' => request()->routeIs('admin.stores')],
                         ['route' => 'admin.store-revenue', 'params' => [], 'label' => 'Pendapatan Toko', 'active' => request()->routeIs('admin.store-revenue')],
                         ['route' => 'admin.categories', 'params' => [], 'label' => 'Kategori', 'active' => request()->routeIs('admin.categories')],
+                        ['route' => 'admin.promos', 'params' => [], 'label' => 'Banner Promo', 'active' => request()->routeIs('admin.promos')],
                         ['route' => 'admin.products', 'params' => [], 'label' => 'Produk', 'active' => request()->routeIs('admin.products')],
                         ['route' => 'admin.orders', 'params' => [], 'label' => 'Pesanan', 'active' => request()->routeIs('admin.orders')],
                         ['route' => 'admin.reviews', 'params' => [], 'label' => 'Ulasan & Rating', 'active' => request()->routeIs('admin.reviews')],

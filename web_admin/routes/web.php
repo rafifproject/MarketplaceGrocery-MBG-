@@ -25,6 +25,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/categories', [AdminController::class, 'storeCategory'])->name('categories.store');
     Route::delete('/categories/{id}', [AdminController::class, 'deleteCategory'])->name('categories.delete');
 
+    Route::get('/promos', [AdminController::class, 'promos'])->name('promos');
+    Route::post('/promos', [AdminController::class, 'storePromo'])->name('promos.store');
+    Route::put('/promos/{id}', [AdminController::class, 'updatePromo'])->name('promos.update');
+    Route::delete('/promos/{id}', [AdminController::class, 'deletePromo'])->name('promos.delete');
+
     Route::get('/products', [AdminController::class, 'products'])->name('products');
     Route::post('/products/{id}/toggle-active', [AdminController::class, 'toggleProductActive'])->name('products.toggle');
 

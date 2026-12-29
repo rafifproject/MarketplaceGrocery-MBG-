@@ -19,6 +19,7 @@ Route::prefix('auth')->group(function () {
 });
 
 // Katalog Publik (bisa diakses sebelum login)
+Route::get('promos', [BuyerController::class, 'promos']);
 Route::get('buyer/home', [BuyerController::class, 'home']);
 Route::get('buyer/products', [BuyerController::class, 'products']);
 Route::get('buyer/products/{id}', [BuyerController::class, 'productDetail']);

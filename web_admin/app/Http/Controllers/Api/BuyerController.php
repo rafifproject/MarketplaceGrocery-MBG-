@@ -12,6 +12,7 @@ use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\Promo;
 use App\Models\Review;
 use App\Models\Store;
 use App\Services\FirebaseService;
@@ -750,5 +751,16 @@ class BuyerController extends Controller
         $notification->update(['is_read' => true]);
 
         return response()->json(['message' => 'Notifikasi ditandai sudah dibaca.']);
+    }
+
+    // --- Banner Promo (Publik untuk Pembeli & Penjual) ---
+    public function promos(): JsonResponse
+    {
+        $promos = Promo::where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['id', 'title', 'description', 'image', 'sort_order', 'is_active', 'updated_at']);
+
+        return response()->json(['promos' => $promos]);
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Notification;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Promo;
 use App\Models\Review;
 use App\Models\Store;
 use App\Models\User;
@@ -310,6 +311,122 @@ class AdminController extends Controller
         Product::where('id', $productId)->update(['rating' => round($avg, 2)]);
 
         return back()->with('success', 'Ulasan berhasil dihapus dan rating produk diperbarui.');
+    }
+
+    public function promos(): View
+    {
+        $promos = Promo::orderBy('sort_order')->orderBy('id')->get();
+
+        return view('admin.promos', compact('promos'));
+    }
+
+    public function storePromo(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'image_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'image_url' => ['nullable', 'string', 'max:1000'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $image = null;
+        if ($request->hasFile('image_file')) {
+            $image = $this->processPromoImageUpload($request->file('image_file'));
+        } elseif (! empty($validated['image_url'])) {
+            $image = trim($validated['image_url']);
+        }
+
+        if (! $image) {
+            return back()->withInput()->with('error', 'Silakan upload file gambar banner atau isi URL/path asset gambar.');
+        }
+
+        $sortOrder = isset($validated['sort_order']) ? (int) $validated['sort_order'] : ((int) Promo::max('sort_order') + 1);
+        if ($sortOrder === 0) {
+            $sortOrder = (int) Promo::max('sort_order') + 1;
+        }
+
+        Promo::create([
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'image' => $image,
+            'sort_order' => $sortOrder,
+            'is_active' => $request->boolean('is_active'),
+        ]);
+
+        return back()->with('success', 'Banner promo berhasil ditambahkan dan langsung tampil di Pembeli & Penjual.');
+    }
+
+    public function updatePromo(Request $request, int $id): RedirectResponse
+    {
+        $promo = Promo::findOrFail($id);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'image_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'image_url' => ['nullable', 'string', 'max:1000'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $image = $promo->image;
+        if ($request->hasFile('image_file')) {
+            $image = $this->processPromoImageUpload($request->file('image_file'));
+        } elseif (! empty($validated['image_url'])) {
+            $image = trim($validated['image_url']);
+        }
+
+        $promo->update([
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'image' => $image,
+            'sort_order' => (int) ($validated['sort_order'] ?? $promo->sort_order),
+            'is_active' => $request->boolean('is_active'),
+        ]);
+
+        return back()->with('success', 'Banner promo berhasil diperbarui.');
+    }
+
+    public function deletePromo(int $id): RedirectResponse
+    {
+        Promo::findOrFail($id)->delete();
+
+        return back()->with('success', 'Banner promo berhasil dihapus.');
+    }
+
+    private function processPromoImageUpload(\Illuminate\Http\UploadedFile $file): string
+    {
+        $raw = file_get_contents($file->getRealPath());
+        $mime = $file->getMimeType() ?: 'image/jpeg';
+
+        if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+            $src = @imagecreatefromstring($raw);
+            if ($src !== false) {
+                $srcW = imagesx($src);
+                $srcH = imagesy($src);
+                $maxW = 1008; // 3x ratio 336x106
+                if ($srcW > $maxW) {
+                    $newW = $maxW;
+                    $newH = (int) round(($srcH / $srcW) * $maxW);
+                    $dst = imagecreatetruecolor($newW, $newH);
+                    imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, $srcW, $srcH);
+                    imagedestroy($src);
+                    $src = $dst;
+                }
+                ob_start();
+                imagejpeg($src, null, 82);
+                $compressed = ob_get_clean();
+                imagedestroy($src);
+
+                if ($compressed !== false && strlen($compressed) > 0) {
+                    return 'data:image/jpeg;base64,'.base64_encode($compressed);
+                }
+            }
+        }
+
+        return 'data:'.$mime.';base64,'.base64_encode($raw);
     }
 
     public function storeRevenue(Request $request): View

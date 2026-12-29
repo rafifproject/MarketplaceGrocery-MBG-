@@ -482,6 +482,15 @@ class ApiService {
     return (data['messages'] as List<dynamic>?) ?? [];
   }
 
+  static Future<List<dynamic>> getPromos() async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/promos'),
+      headers: await _headers(withAuth: false),
+    );
+    final data = _decodeResponse(res);
+    return (data['promos'] as List<dynamic>?) ?? [];
+  }
+
   static Future<void> sendMessage(int storeId, String message) async {
     final res = await http.post(
       Uri.parse('$baseUrl/buyer/chats/$storeId'),

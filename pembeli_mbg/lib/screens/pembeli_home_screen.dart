@@ -152,6 +152,7 @@ class PembeliHomeScreen extends StatefulWidget {
 class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
   int _currentBannerIndex = 0;
   Timer? _bannerTimer;
+  Timer? _promoSyncTimer;
   int _currentNavIndex = 0;
   int _selectedOrderTabIndex = 0;
   String _homeSearchQuery = '';
@@ -171,7 +172,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
 
   List<OrderItemData> get _orderItems => OrderService.instance.orders.value;
 
-  final List<String> _banners = [
+  List<String> _banners = [
     'assets/images/banner_promo_green.png',
     'assets/images/banner_promo_blue.png',
   ];
@@ -241,14 +242,64 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
     _loadUserProfile();
     _loadChatsFromApi();
     _loadProductsFromApi();
+    _loadPromosFromApi();
+    _promoSyncTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      _loadPromosFromApi();
+    });
     // Smart animation: changes banner with 1000ms transition every 3.5s
     _bannerTimer = Timer.periodic(const Duration(milliseconds: 3500), (timer) {
-      if (mounted) {
+      if (mounted && _banners.isNotEmpty) {
         setState(() {
           _currentBannerIndex = (_currentBannerIndex + 1) % _banners.length;
         });
       }
     });
+  }
+
+  Future<void> _loadPromosFromApi() async {
+    try {
+      final raw = await ApiService.getPromos();
+      if (!mounted || raw.isEmpty) return;
+      final urls = raw
+          .map((e) => (e is Map ? (e['image'] ?? '').toString().trim() : ''))
+          .where((s) => s.isNotEmpty)
+          .toList();
+      if (urls.isEmpty) return;
+      final changed = urls.length != _banners.length ||
+          List.generate(urls.length, (i) => urls[i] != _banners[i]).any((b) => b);
+      if (changed) {
+        setState(() {
+          _banners = urls;
+          if (_currentBannerIndex >= _banners.length) {
+            _currentBannerIndex = 0;
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Widget _buildPromoBannerImage(String raw) {
+    final trimmed = raw.trim();
+    Widget fallback() => Container(
+          color: const Color(0xFFE2F5EA),
+          alignment: Alignment.center,
+          child: const Icon(Icons.local_offer_rounded, color: Color(0xFF01A852), size: 36),
+        );
+    if (trimmed.startsWith('data:image')) {
+      final commaIdx = trimmed.indexOf(',');
+      if (commaIdx != -1) {
+        try {
+          final bytes = base64Decode(trimmed.substring(commaIdx + 1));
+          return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => fallback());
+        } catch (_) {
+          return fallback();
+        }
+      }
+    }
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return Image.network(trimmed, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
+    }
+    return Image.asset(trimmed, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
   }
 
   Future<void> _loadUserProfile() async {
@@ -445,6 +496,7 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
   @override
   void dispose() {
     _bannerTimer?.cancel();
+    _promoSyncTimer?.cancel();
     _chatSearchController.dispose();
     super.dispose();
   }
@@ -735,14 +787,13 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
           );
         },
         child: SizedBox(
-          key: ValueKey<int>(_currentBannerIndex),
+          key: ValueKey<String>('${_currentBannerIndex}_${_banners.isNotEmpty ? _banners[_currentBannerIndex % _banners.length].hashCode : 0}'),
           width: double.infinity,
           child: AspectRatio(
             aspectRatio: 336 / 106,
-            child: Image.asset(
-              _banners[_currentBannerIndex],
-              fit: BoxFit.cover,
-            ),
+            child: _banners.isNotEmpty
+                ? _buildPromoBannerImage(_banners[_currentBannerIndex % _banners.length])
+                : const SizedBox.shrink(),
           ),
         ),
       ),
@@ -1877,57 +1928,29 @@ class _PembeliHomeScreenState extends State<PembeliHomeScreen> {
 
             const SizedBox(height: 18),
 
-            // Banner 1: Diskon s.d. 50% (Hijau)
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16.0),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16.0),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color.fromRGBO(0, 0, 0, 0.25),
-                    offset: Offset(0, 4),
-                    blurRadius: 4.0,
+            ..._banners.map((bannerUrl) => Padding(
+                  padding: const EdgeInsets.only(bottom: 13.0),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 16.0),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16.0),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color.fromRGBO(0, 0, 0, 0.25),
+                          offset: Offset(0, 4),
+                          blurRadius: 4.0,
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16.0),
+                      child: AspectRatio(
+                        aspectRatio: 328 / 106,
+                        child: _buildPromoBannerImage(bannerUrl),
+                      ),
+                    ),
                   ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16.0),
-                child: AspectRatio(
-                  aspectRatio: 328 / 106,
-                  child: Image.asset(
-                    'assets/images/banner_promo_green.png',
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 13),
-
-            // Banner 2: Cashback s.d. 25% (Biru)
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16.0),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16.0),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color.fromRGBO(0, 0, 0, 0.25),
-                    offset: Offset(0, 4),
-                    blurRadius: 4.0,
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16.0),
-                child: AspectRatio(
-                  aspectRatio: 328 / 106,
-                  child: Image.asset(
-                    'assets/images/banner_promo_blue.png',
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-            ),
+                )),
 
             const SizedBox(height: 90),
           ],
